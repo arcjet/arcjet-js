@@ -876,7 +876,11 @@ describe("ruleToProto", () => {
   test("backend errors are captured as a rule error result", async () => {
     const backend: SensitiveInfoBackend = {
       detect() {
-        return Promise.reject(new Error("model failed to load"));
+        // Both the name and the message quote the scanned text, which must not
+        // reach the submission.
+        const error = new Error("model failed on 123-45-6789");
+        error.name = "123-45-6789";
+        return Promise.reject(error);
       },
     };
 
@@ -888,10 +892,68 @@ describe("ruleToProto", () => {
     if (proto.rule?.rule.case === "localSensitiveInfo") {
       assert.equal(proto.rule.rule.value.localResult.case, "resultError");
       if (proto.rule.rule.value.localResult.case === "resultError") {
-        assert.equal(proto.rule.rule.value.localResult.value.message, "model failed to load");
+        assert.equal(
+          proto.rule.rule.value.localResult.value.message,
+          "sensitive info backend failed",
+        );
         assert.equal(proto.rule.rule.value.localResult.value.code, "SENSITIVE_INFO_ERROR");
       }
       assert.ok(proto.rule.rule.value.resultDurationMs !== undefined);
+      if (proto.rule.rule.value.localResult.case === "resultError") {
+        assert.equal(
+          proto.rule.rule.value.localResult.value.message.includes("123-45-6789"),
+          false,
+        );
+      }
+    }
+  });
+
+  test("an incomplete scan still denies what it found", async () => {
+    const warnings: string[] = [];
+    const backend: SensitiveInfoBackend = {
+      detect() {
+        const error = Object.assign(new Error("card detection failed"), {
+          denied: [
+            { start: 0, end: 4, identifiedType: { tag: "custom", val: "SURNAME" } },
+            { start: "x", end: 1, identifiedType: { tag: "custom", val: "SSN" } },
+          ],
+        });
+        error.name = "SensitiveInfoIncompleteScanError";
+        return Promise.reject(error);
+      },
+    };
+
+    const rule = localDetectSensitiveInfo({ deny: ["SURNAME"], backend });
+    const proto = await ruleToProto(rule("Doe"), undefined, {
+      log: { warn: (message) => warnings.push(message) },
+    });
+
+    assert.equal(proto.rule?.rule.case, "localSensitiveInfo");
+    if (proto.rule?.rule.case === "localSensitiveInfo") {
+      assert.equal(proto.rule.rule.value.localResult.case, "resultComputed");
+      if (proto.rule.rule.value.localResult.case === "resultComputed") {
+        assert.equal(proto.rule.rule.value.localResult.value.conclusion, GuardConclusion.DENY);
+        assert.deepEqual(proto.rule.rule.value.localResult.value.detectedEntityTypes, ["SURNAME"]);
+      }
+    }
+    assert.equal(warnings.length, 1);
+  });
+
+  test("an incomplete scan that found nothing is a rule error result", async () => {
+    const backend: SensitiveInfoBackend = {
+      detect() {
+        const error = Object.assign(new Error("card detection failed"), { denied: [] });
+        error.name = "SensitiveInfoIncompleteScanError";
+        return Promise.reject(error);
+      },
+    };
+
+    const rule = localDetectSensitiveInfo({ deny: ["SURNAME"], backend });
+    const proto = await ruleToProto(rule("Doe"));
+
+    assert.equal(proto.rule?.rule.case, "localSensitiveInfo");
+    if (proto.rule?.rule.case === "localSensitiveInfo") {
+      assert.equal(proto.rule.rule.value.localResult.case, "resultError");
     }
   });
 

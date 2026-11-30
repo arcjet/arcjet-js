@@ -9,6 +9,7 @@ import arcjet, {
   ArcjetErrorReason,
   ArcjetReason,
   ArcjetSensitiveInfoReason,
+  SensitiveInfoIncompleteScanError,
   sensitiveInfo,
 } from "../dist/index.js";
 
@@ -160,11 +161,65 @@ describe("Primitive > sensitiveInfo", () => {
     );
   });
 
-  test("ignores unknown custom entity strings (pre-existing behavior)", () => {
+  test("rejects a name that is not a built-in type without `detect` or a backend", () => {
+    assert.throws(
+      () => sensitiveInfo<"MY_CUSTOM_THING">({ deny: ["MY_CUSTOM_THING"] }),
+      /`sensitiveInfo` options error: "MY_CUSTOM_THING" is not a built-in sensitive information type/,
+    );
+    assert.throws(
+      () => sensitiveInfo<"ACCOUNT">({ allow: ["EMAIL", "ACCOUNT"] }),
+      /"ACCOUNT" is not a built-in sensitive information type/,
+    );
+  });
+
+  test("rejects a name that looks like a built-in type, even with `detect`", () => {
+    for (const name of [
+      "emails",
+      "EMIAL",
+      "credit-card",
+      "phone_number",
+      "Ip-Address",
+      // One non-ASCII substitution is still one edit.
+      "EMA\u0406L",
+      // Full-width forms fold to ASCII.
+      "\uFF25\uFF2D\uFF21\uFF29\uFF2C",
+    ]) {
+      assert.throws(
+        () =>
+          sensitiveInfo<string>({
+            deny: [name],
+            detect: (tokens) => tokens.map(() => undefined),
+          }),
+        /looks like the built-in type/,
+        name,
+      );
+    }
+  });
+
+  test("accepts a custom name that is not close to a built-in type", () => {
+    // A non-ASCII suffix makes its own name.
+    for (const name of ["ACCOUNT_ID", "URLS", "INVOICE", "EMAIL\u5730\u5740"]) {
+      assert.doesNotThrow(() =>
+        sensitiveInfo<string>({ deny: [name], detect: (tokens) => tokens.map(() => undefined) }),
+      );
+    }
+  });
+
+  test("accepts a custom name with a backend", () => {
     assert.doesNotThrow(() =>
-      // A custom string that is not a built-in type is left alone — the
-      // backend-support check only covers known backend-only types.
-      sensitiveInfo<"MY_CUSTOM_THING">({ deny: ["MY_CUSTOM_THING"] }),
+      sensitiveInfo<"MY_CUSTOM_THING">({
+        deny: ["MY_CUSTOM_THING"],
+        backend: { detect: async () => ({ allowed: [], denied: [] }) },
+      }),
+    );
+  });
+
+  test("accepts a custom name with `detect`", () => {
+    assert.doesNotThrow(() =>
+      sensitiveInfo<"MY_CUSTOM_THING">({
+        deny: ["MY_CUSTOM_THING"],
+        detect: (tokens) => tokens.map(() => undefined),
+      }),
     );
   });
 
@@ -683,6 +738,45 @@ describe("Primitive > sensitiveInfo", () => {
     assert.equal(result.reason.message, "invalid entity type");
   });
 
+  test("it does not keep the message of a `detect` callback that throws", async () => {
+    const context = {
+      key: "test-key",
+      fingerprint: "test-fingerprint",
+      runtime: "test",
+      log: createMockLogger(),
+      characteristics: [],
+      cache: new MemoryCache<ArcjetCacheEntry>(),
+      getBody: () => Promise.resolve("this is bad"),
+    };
+    const details = {
+      ip: "172.100.1.1",
+      method: "GET",
+      protocol: "http:",
+      host: "example.com",
+      path: "/",
+      headers: new Headers(),
+      cookies: "",
+      query: "",
+      extra: {},
+    };
+
+    const [rule] = sensitiveInfo({
+      mode: "LIVE",
+      allow: [],
+      contextWindowSize: 1,
+      detect(tokens: string[]) {
+        throw new Error(`cannot classify ${tokens.join(" ")}`);
+      },
+    });
+    assert.equal(rule.type, "SENSITIVE_INFO");
+    const result = await rule.protect(context, details);
+    assert.equal(result.conclusion, "ERROR");
+    assert.equal(result.state, "RUN");
+    assert.notEqual(result.ruleId, "");
+    assert.ok(result.reason.isError());
+    assert.equal(result.reason.message, "sensitive info `detect` callback failed");
+  });
+
   test("it allows custom entities identified by a function that would have otherwise been blocked", async () => {
     const context = {
       key: "test-key",
@@ -765,6 +859,42 @@ describe("Primitive > sensitiveInfo", () => {
     });
     assert.equal(rule.type, "SENSITIVE_INFO");
     await rule.protect(context, details);
+  });
+
+  test("it keeps each `detect` result on its own token in a larger context window", async () => {
+    const context = {
+      key: "test-key",
+      fingerprint: "test-fingerprint",
+      runtime: "test",
+      log: createMockLogger(),
+      characteristics: [],
+      cache: new MemoryCache<ArcjetCacheEntry>(),
+      getBody: () => Promise.resolve("account ACC-00412345 belongs to Pat"),
+    };
+    const details = {
+      ip: "172.100.1.1",
+      method: "GET",
+      protocol: "http:",
+      host: "example.com",
+      path: "/",
+      headers: new Headers(),
+      cookies: "",
+      query: "",
+      extra: {},
+    };
+
+    const [rule] = sensitiveInfo<"ACCOUNT_ID">({
+      mode: "LIVE",
+      deny: ["ACCOUNT_ID"],
+      detect(tokens: string[]) {
+        return tokens.map((token) => (/^ACC-\d{8}$/.test(token) ? "ACCOUNT_ID" : undefined));
+      },
+      contextWindowSize: 5,
+    });
+    const result = await rule.protect(context, details);
+    assert.equal(result.conclusion, "DENY");
+    assert.ok(result.reason.isSensitiveInfo());
+    assert.deepEqual(result.reason.denied, [{ start: 8, end: 20, identifiedType: "ACCOUNT_ID" }]);
   });
 
   test("it returns an error decision when body is not available", async () => {
@@ -1105,6 +1235,48 @@ describe("Primitive > sensitiveInfo", () => {
           `expected ${String(maxInputChars)} to be rejected`,
         );
       }
+    });
+
+    test("enforces what an incomplete scan denied, with the error as the reason", async () => {
+      const denied = [
+        { start: 3, end: 7, identifiedType: { tag: "custom" as const, val: "GIVEN_NAME" } },
+      ];
+      const backend = {
+        detect: mock.fn(async () => {
+          // The error quotes the scanned value, which the reported DENY must not.
+          throw new SensitiveInfoIncompleteScanError(`card detection failed on ${secret}`, denied);
+        }),
+      };
+      const [rule] = sensitiveInfo({ mode: "LIVE", deny: ["GIVEN_NAME"], backend });
+      const result = await rule.protect(ruleContext(), details);
+      assert.equal(result.conclusion, "DENY");
+      assert.ok(result.reason instanceof ArcjetErrorReason);
+      assert.equal(result.reason.message, "sensitive info scan incomplete; denying what it found");
+    });
+
+    test("does not keep a configured backend's error message", async () => {
+      const backend = {
+        detect: mock.fn(async () => {
+          throw new Error(`model failed on ${secret}`);
+        }),
+      };
+      const [rule] = sensitiveInfo({ mode: "LIVE", deny: ["GIVEN_NAME"], backend });
+      const result = await rule.protect(ruleContext(), details);
+      assert.equal(result.conclusion, "ERROR");
+      assert.ok(result.reason instanceof ArcjetErrorReason);
+      assert.equal(result.reason.message, "sensitive info backend failed");
+    });
+
+    test("reports an incomplete scan that denied nothing as an error", async () => {
+      const backend = {
+        detect: mock.fn(async () => {
+          throw new SensitiveInfoIncompleteScanError("card detection failed", []);
+        }),
+      };
+      const [rule] = sensitiveInfo({ mode: "LIVE", deny: ["GIVEN_NAME"], backend });
+      const result = await rule.protect(ruleContext(), details);
+      assert.equal(result.conclusion, "ERROR");
+      assert.ok(result.reason instanceof ArcjetErrorReason);
     });
 
     test("denies input over the limit in LIVE mode without calling `detect`", async () => {

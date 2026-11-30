@@ -1735,6 +1735,55 @@ export interface SensitiveInfoBackendOptions {
  * Backends may be asynchronous (such as model inference). They run in the
  * request path, so their latency directly affects request handling.
  */
+/**
+ * Error a {@linkcode SensitiveInfoBackend} throws when part of its scan failed,
+ * carrying what it denied from the rest.
+ *
+ * The `sensitiveInfo` rule reports the failure either way: with entities in
+ * `denied` the result is a `DENY` with an `ArcjetErrorReason`, otherwise an
+ * `ERROR`. A backend that cannot depend on this package may throw any `Error`
+ * whose `name` is `"SensitiveInfoIncompleteScanError"` and that has a `denied`
+ * array.
+ */
+export class SensitiveInfoIncompleteScanError extends Error {
+  /** Entities denied by the part of the scan that completed. */
+  readonly denied: ReadonlyArray<DetectedSensitiveInfoEntity>;
+
+  /**
+   * @param message
+   *   What failed.
+   * @param denied
+   *   Entities denied by the part of the scan that completed.
+   * @param options
+   *   Error options, such as the `cause`.
+   */
+  constructor(
+    message: string,
+    denied: ReadonlyArray<DetectedSensitiveInfoEntity>,
+    options?: ErrorOptions,
+  ) {
+    super(message, options);
+    this.name = "SensitiveInfoIncompleteScanError";
+    this.denied = denied;
+  }
+}
+
+/**
+ * Entities a backend error reports as already denied, or none.
+ *
+ * @param error
+ *   Error the backend threw.
+ * @returns
+ *   Denied entities.
+ */
+function incompleteScanDenied(error: unknown): ReadonlyArray<unknown> {
+  if (!(error instanceof Error) || error.name !== "SensitiveInfoIncompleteScanError") {
+    return [];
+  }
+  const denied: unknown = Reflect.get(error, "denied");
+  return Array.isArray(denied) ? denied : [];
+}
+
 export interface SensitiveInfoBackend {
   /**
    * Largest input, in UTF-16 code units (`value.length`), the backend scans
@@ -1793,6 +1842,13 @@ export type SensitiveInfoOptionsAllow<
    * All sensitive info (including that detected by `detect`) will be denied if
    * empty.
    * You must provide either `allow` or `deny`, not both.
+   *
+   * A name that is not built in but looks like a built-in type throws, even
+   * with `detect` or a `backend`: equal to one with case and punctuation
+   * ignored or, at five or more letters and digits, a prefix of one or one
+   * edit away (`"emails"`, `"EMIAL"`, `"STREET"`). Use the exact built-in name,
+   * or rename an intentional lookalike in both this list and the detector or
+   * backend that reports it.
    *
    * You can use the following sensitive info types that can be detected
    * natively by the default backend:
@@ -1856,12 +1912,16 @@ export type SensitiveInfoOptionsAllow<
   /**
    * Custom detection function to identify sensitive information.
    *
+   * Required to list a name in `allow` or `deny` that is not a built-in type,
+   * unless a `backend` that identifies it is configured.
+   *
    * @param tokens
    *   Tokens.
    * @returns
-   *   List of entities (or undefined).
+   *   One entry per token, in the same order: the entity name, or `undefined`
+   *   when the token is not sensitive.
    */
-  detect?: (tokens: string[]) => ReadonlyArray<DetectedEntities>;
+  detect?: (tokens: string[]) => ReadonlyArray<DetectedEntities | undefined>;
   /**
    * Experimental: detection backend to use (default: bundled WebAssembly
    * engine).
@@ -1907,6 +1967,13 @@ export type SensitiveInfoOptionsDeny<
    * All sensitive info (including that detected by `detect`) will be allowed if
    * empty.
    * You must provide either `allow` or `deny`, not both.
+   *
+   * A name that is not built in but looks like a built-in type throws, even
+   * with `detect` or a `backend`: equal to one with case and punctuation
+   * ignored or, at five or more letters and digits, a prefix of one or one
+   * edit away (`"emails"`, `"EMIAL"`, `"STREET"`). Use the exact built-in name,
+   * or rename an intentional lookalike in both this list and the detector or
+   * backend that reports it.
    *
    * You can use the following sensitive info types that can be detected
    * natively by the default backend:
@@ -1965,12 +2032,16 @@ export type SensitiveInfoOptionsDeny<
   /**
    * Custom detection function to identify sensitive information.
    *
+   * Required to list a name in `allow` or `deny` that is not a built-in type,
+   * unless a `backend` that identifies it is configured.
+   *
    * @param tokens
    *   Tokens.
    * @returns
-   *   List of entities (or undefined).
+   *   One entry per token, in the same order: the entity name, or `undefined`
+   *   when the token is not sensitive.
    */
-  detect?: (tokens: string[]) => ReadonlyArray<DetectedEntities>;
+  detect?: (tokens: string[]) => ReadonlyArray<DetectedEntities | undefined>;
   /**
    * Experimental: detection backend to use (default: bundled WebAssembly
    * engine).
@@ -2772,6 +2843,87 @@ const wasmSensitiveInfoBackend: SensitiveInfoBackend = {
 };
 
 /**
+ * An entity name compared for lookalikes: compatibility forms folded (so a
+ * full-width name matches its ASCII form), lower case, and only letters and
+ * digits. Letters and digits in any script count, so a name with a non-ASCII
+ * suffix is its own name.
+ *
+ * @param value
+ *   Entity name.
+ * @returns
+ *   Comparable form.
+ */
+function normalizeEntityName(value: string): string {
+  return value
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+/**
+ * The built-in name that `name` most likely meant, when `name` is not built in
+ * but looks like one: equal once case and punctuation are ignored, or, for
+ * names of five or more letters and digits, a prefix of a built-in or one edit
+ * (an insertion, deletion, substitution or swap of neighbours) away from one.
+ *
+ * @param name
+ *   Listed entity name.
+ * @param builtIns
+ *   Built-in entity names.
+ * @returns
+ *   The built-in name, or `undefined`.
+ */
+function lookalikeBuiltIn(name: string, builtIns: Iterable<string>): string | undefined {
+  const wanted = normalizeEntityName(name);
+  for (const builtIn of builtIns) {
+    if (builtIn === name) return undefined;
+  }
+  for (const builtIn of builtIns) {
+    const candidate = normalizeEntityName(builtIn);
+    if (candidate === wanted) return builtIn;
+    if (
+      Array.from(wanted).length >= 5 &&
+      (candidate.startsWith(wanted) || withinOneEdit(Array.from(wanted), Array.from(candidate)))
+    ) {
+      return builtIn;
+    }
+  }
+  return undefined;
+}
+
+function same(x: readonly string[], y: readonly string[]): boolean {
+  return x.length === y.length && x.every((c, k) => c === y[k]);
+}
+
+/**
+ * Whether `a` and `b`, as code points, differ by at most one insertion,
+ * deletion, substitution or swap of neighbouring characters.
+ */
+function withinOneEdit(a: readonly string[], b: readonly string[]): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  if (a.length === b.length) {
+    return (
+      same(a.slice(i + 1), b.slice(i + 1)) ||
+      (a[i] === b[i + 1] && a[i + 1] === b[i] && same(a.slice(i + 2), b.slice(i + 2)))
+    );
+  }
+  return a.length > b.length ? same(a.slice(i + 1), b.slice(i)) : same(a.slice(i), b.slice(i + 1));
+}
+
+/**
+ * Built-in {@linkcode ArcjetSensitiveInfoType} values that the default (WASM)
+ * backend detects.
+ */
+const defaultSensitiveInfoTypes: ReadonlySet<string> = new Set([
+  "EMAIL",
+  "PHONE_NUMBER",
+  "IP_ADDRESS",
+  "CREDIT_CARD_NUMBER",
+]);
+
+/**
  * Built-in {@linkcode ArcjetSensitiveInfoType} values that the default (WASM)
  * backend cannot detect. Each is only detected when a
  * {@linkcode SensitiveInfoBackend} that supports it is configured (such as
@@ -2906,6 +3058,42 @@ export function sensitiveInfo<
   const allow = options.allow || [];
   const deny = options.deny || [];
 
+  // A name that looks like a built-in type is almost always a typo for it,
+  // and a custom `detect` function or backend would never report it.
+  for (const entity of new Set([...allow, ...deny])) {
+    if (typeof entity !== "string") continue;
+    const meant = lookalikeBuiltIn(entity, [
+      ...defaultSensitiveInfoTypes,
+      ...backendOnlySensitiveInfoTypes,
+    ]);
+    if (typeof meant !== "undefined") {
+      throw new Error(
+        `\`sensitiveInfo\` options error: "${entity}" looks like the built-in type "${meant}". ` +
+          `Use "${meant}", or give a custom type a name that is not close to a built-in one.`,
+      );
+    }
+  }
+
+  // Without a custom `detect` function or a backend, only the default (WASM)
+  // backend runs, and it cannot identify a name that is not a built-in type, so
+  // reject it rather than silently never matching.
+  if (typeof options.detect === "undefined" && typeof options.backend === "undefined") {
+    const unknown = [...new Set([...allow, ...deny])].filter(
+      (entity) =>
+        typeof entity !== "string" ||
+        (!defaultSensitiveInfoTypes.has(entity) && !backendOnlySensitiveInfoTypes.has(entity)),
+    );
+    if (unknown.length > 0) {
+      const list = unknown.map((entity) => `"${entity}"`).join(", ");
+      throw new Error(
+        `\`sensitiveInfo\` options error: ${list} ${unknown.length === 1 ? "is not a" : "are not"} ` +
+          `built-in sensitive information ${unknown.length === 1 ? "type" : "types"}. ` +
+          `Use a built-in type, or provide a custom \`detect\` function or a \`backend\` that identifies ` +
+          `${unknown.length === 1 ? "it" : "them"}.`,
+      );
+    }
+  }
+
   // A configured backend handles its own supported entity types, and a custom
   // `detect` function can identify anything the caller lists. Without either,
   // only the default (WASM) backend runs, which detects `EMAIL`,
@@ -3015,10 +3203,22 @@ export function sensitiveInfo<
         let convertedDetect = undefined;
         if (typeof options.detect !== "undefined") {
           const detect = options.detect;
+          // Keep one result per token: an `undefined` slot means "not
+          // sensitive" for that token, and dropping it would move every later
+          // result onto the wrong token.
           convertedDetect = (tokens: string[]) => {
-            return detect(tokens)
-              .filter((e) => typeof e !== "undefined")
-              .map(protocolSensitiveInfoEntitiesToAnalyze);
+            const run = () => {
+              try {
+                return detect(tokens);
+              } catch {
+                // The rule result can be reported to Arcjet, and the
+                // callback's error can quote the tokens it was given.
+                throw new Error("sensitive info `detect` callback failed");
+              }
+            };
+            return run().map((e) =>
+              typeof e === "undefined" ? undefined : protocolSensitiveInfoEntitiesToAnalyze(e),
+            );
           };
         }
 
@@ -3055,13 +3255,29 @@ export function sensitiveInfo<
             detect: convertedDetect,
           });
         } catch (error) {
+          // A scan that failed part way still reports what it found: a
+          // denial already known stands, with the error as its reason, so the
+          // failure is reported without letting the request through. Rule
+          // results can be reported to Arcjet, so the message is fixed for an
+          // incomplete scan and for any error from a configured backend,
+          // whose message can quote the scanned value. The default backend's
+          // errors are the SDK's own.
+          const denied = incompleteScanDenied(error).length > 0;
+          let reason: ArcjetErrorReason;
+          if (denied) {
+            reason = new ArcjetErrorReason("sensitive info scan incomplete; denying what it found");
+          } else if (typeof options.backend !== "undefined") {
+            reason = new ArcjetErrorReason("sensitive info backend failed");
+          } else {
+            reason = new ArcjetErrorReason(error);
+          }
           return new ArcjetRuleResult({
             ruleId,
             fingerprint,
             ttl: 0,
             state,
-            conclusion: "ERROR",
-            reason: new ArcjetErrorReason(error),
+            conclusion: denied ? "DENY" : "ERROR",
+            reason,
           });
         }
 

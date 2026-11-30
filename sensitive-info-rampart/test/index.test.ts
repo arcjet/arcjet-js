@@ -124,6 +124,53 @@ test("recognizer spans win over overlapping model spans", async function () {
   });
 });
 
+test("card numbers are found with the recognizers disabled", async function () {
+  const { context } = fakeContext();
+  const backend = rampart({ recognizers: [], runModel: stubModel([]) });
+
+  const result = await backend.detect(
+    context,
+    "card 4111 1111 1111 1111",
+    denyEntities(["CREDIT_CARD_NUMBER"]),
+  );
+
+  assert.deepEqual(result.denied, [
+    { start: 5, end: 24, identifiedType: { tag: "credit-card-number" } },
+  ]);
+});
+
+test("the model's card labels are not used", async function () {
+  const { context } = fakeContext();
+  const backend = rampart({
+    runModel: stubModel([{ start: 6, end: 11, type: "CREDIT_CARD_NUMBER" }]),
+  });
+
+  const result = await backend.detect(
+    context,
+    "order 12345 shipped",
+    denyEntities(["CREDIT_CARD_NUMBER"]),
+  );
+
+  assert.deepEqual(result.denied, []);
+});
+
+test("a card number is kept when a longer span overlaps it", async function () {
+  const { context } = fakeContext();
+  const backend = rampart({
+    runModel: stubModel([{ start: 0, end: 24, type: "STREET_NAME" }]),
+  });
+
+  const result = await backend.detect(
+    context,
+    "card 4111 1111 1111 1111",
+    denyEntities(["CREDIT_CARD_NUMBER"]),
+  );
+
+  assert.deepEqual(result.denied, [
+    { start: 5, end: 24, identifiedType: { tag: "credit-card-number" } },
+  ]);
+});
+
 test("a short recognizer span does not delete a longer overlapping entity", async function () {
   const { context } = fakeContext();
   // "1 Infinite Loop" — the model spans the whole street ([0,15)); a stray
@@ -301,4 +348,138 @@ test("the `sensitiveInfo` rule denies input over the limit without running the m
   );
   assert.equal(warnCalls.length, 1);
   assert.equal(JSON.stringify(warnCalls).includes(secret), false);
+});
+
+test("a recognizer's card labels are not used", async function () {
+  const { context } = fakeContext();
+  const backend = rampart({
+    recognizers: [() => [{ start: 6, end: 11, type: "CREDIT_CARD_NUMBER" }]],
+    runModel: stubModel([]),
+  });
+
+  const result = await backend.detect(
+    context,
+    "order 12345 shipped",
+    denyEntities(["CREDIT_CARD_NUMBER"]),
+  );
+
+  assert.deepEqual(result.denied, []);
+});
+
+test("a failed card scan is reported with what the rest of the scan denied", async function (t) {
+  t.mock.method(WebAssembly, "instantiate", () => Promise.reject(new Error("no wasm")));
+  const { context } = fakeContext();
+  const backend = rampart({
+    recognizers: [],
+    runModel: stubModel([{ start: 6, end: 12, type: "SURNAME" }]),
+  });
+
+  // The surname is denied: the error carries it.
+  await assert.rejects(
+    backend.detect(context, "Hello Rivera", denyEntities(["SURNAME"])),
+    (error: unknown) =>
+      error instanceof Error &&
+      error.name === "SensitiveInfoIncompleteScanError" &&
+      (error as { denied?: unknown[] }).denied?.length === 1,
+  );
+  // Nothing is denied: the error carries no denial.
+  for (const entities of [denyEntities(["CREDIT_CARD_NUMBER"]), denyEntities(["EMAIL"])]) {
+    await assert.rejects(
+      backend.detect(context, "Hello Rivera", entities),
+      (error: unknown) =>
+        error instanceof Error && (error as { denied?: unknown[] }).denied?.length === 0,
+    );
+  }
+});
+
+test("a failed model is reported with the cards the card scan found", async function () {
+  const { context } = fakeContext();
+  const backend = rampart({
+    recognizers: [],
+    runModel: () => Promise.reject(new Error("model failed to load")),
+  });
+
+  await assert.rejects(
+    backend.detect(context, "card 4111 1111 1111 1111", denyEntities(["CREDIT_CARD_NUMBER"])),
+    (error: unknown) =>
+      error instanceof Error &&
+      error.name === "SensitiveInfoIncompleteScanError" &&
+      error.cause instanceof Error &&
+      error.cause.message === "model failed to load" &&
+      (error as { denied?: unknown[] }).denied?.length === 1,
+  );
+  // Nothing is denied: the error carries no denial.
+  await assert.rejects(
+    backend.detect(context, "Hello Rivera", denyEntities(["CREDIT_CARD_NUMBER"])),
+    (error: unknown) =>
+      error instanceof Error && (error as { denied?: unknown[] }).denied?.length === 0,
+  );
+});
+
+test("a throwing recognizer is reported with what the rest of the scan denied", async function () {
+  const { context } = fakeContext();
+  const backend = rampart({
+    recognizers: [
+      () => {
+        throw new Error("recognizer failed");
+      },
+    ],
+    runModel: stubModel([]),
+  });
+
+  await assert.rejects(
+    backend.detect(context, "card 4111 1111 1111 1111", denyEntities(["CREDIT_CARD_NUMBER"])),
+    (error: unknown) =>
+      error instanceof Error &&
+      error.name === "SensitiveInfoIncompleteScanError" &&
+      (error as { denied?: unknown[] }).denied?.length === 1,
+  );
+});
+
+function emailRecognizer(): DetectedSpan[] {
+  return [{ start: 5, end: 21, type: "EMAIL" }];
+}
+
+function surnameRecognizer(): DetectedSpan[] {
+  return [{ start: 26, end: 32, type: "SURNAME" }];
+}
+
+function throwingRecognizer(): DetectedSpan[] {
+  throw new Error("recognizer failed");
+}
+
+test("a throwing recognizer keeps what the other recognizers found, in either order", async function () {
+  const { context } = fakeContext();
+  const value = "mail jane@example.com and Rivera";
+
+  for (const recognizers of [
+    [emailRecognizer, throwingRecognizer, surnameRecognizer],
+    [throwingRecognizer, emailRecognizer, surnameRecognizer],
+    [emailRecognizer, surnameRecognizer, throwingRecognizer],
+  ]) {
+    const backend = rampart({ recognizers, runModel: stubModel([]) });
+    await assert.rejects(
+      backend.detect(context, value, denyEntities(["EMAIL", "SURNAME"])),
+      (error: unknown) =>
+        error instanceof Error &&
+        error.name === "SensitiveInfoIncompleteScanError" &&
+        (error as { denied?: unknown[] }).denied?.length === 2,
+    );
+  }
+});
+
+test("a scanner that rejects with no reason still makes the scan incomplete", async function () {
+  const { context } = fakeContext();
+  const backend = rampart({
+    recognizers: [],
+    runModel: () => Promise.reject(),
+  });
+
+  await assert.rejects(
+    backend.detect(context, "Hello Rivera", denyEntities(["SURNAME"])),
+    (error: unknown) =>
+      error instanceof Error &&
+      error.name === "SensitiveInfoIncompleteScanError" &&
+      (error as { denied?: unknown[] }).denied?.length === 0,
+  );
 });

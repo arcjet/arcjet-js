@@ -1,3 +1,4 @@
+import { detectSensitiveInfo } from "@arcjet/analyze";
 import type {
   DetectedSensitiveInfoEntity,
   SensitiveInfoEntities,
@@ -44,12 +45,17 @@ export interface RampartOptions extends ModelOptions {
    * {@linkcode defaultRecognizers}).
    *
    * These handle structured, validatable types — email addresses, URLs, IP
-   * addresses, SSNs, and Luhn-valid card numbers — which are more reliable with
-   * patterns than with the model. They are also the supported extension point
-   * for custom detection with this backend: add a recognizer to detect
-   * additional spans.
+   * addresses, and SSNs — which are more reliable with patterns than with the
+   * model. They are also the supported extension point for custom detection
+   * with this backend: add a recognizer to detect additional spans.
    *
-   * Pass `[]` to disable deterministic recognition and rely on the model alone.
+   * Card numbers are always detected by Arcjet's own card detection in
+   * `@arcjet/analyze`, whatever recognizers are configured, so the backend
+   * needs WebAssembly even with `runModel`. A recognizer's card labels are
+   * ignored.
+   *
+   * Pass `[]` to disable these recognizers. The model and card detection
+   * still run.
    */
   recognizers?: ReadonlyArray<Recognizer>;
   /**
@@ -73,6 +79,67 @@ const DEFAULT_MAX_INPUT_CHARS = 100_000;
 
 function overlaps(a: DetectedSpan, b: DetectedSpan): boolean {
   return a.start < b.end && b.start < a.end;
+}
+
+/**
+ * Outcome of one scanner: its spans, or that it failed and with what.
+ */
+type ScanOutcome = { ok: true; spans: DetectedSpan[] } | { ok: false; error: unknown };
+
+/**
+ * Settle a scanner without rejecting, so one that fails cannot discard what
+ * the others found. A scanner that throws synchronously, or rejects with no
+ * reason, still counts as failed.
+ *
+ * @param scan
+ *   Scanner to run.
+ * @returns
+ *   Its spans, or the error it failed with.
+ */
+function settle(scan: () => DetectedSpan[] | Promise<DetectedSpan[]>): Promise<ScanOutcome> {
+  return Promise.resolve()
+    .then(scan)
+    .then(
+      (spans): ScanOutcome => ({ ok: true, spans }),
+      (error: unknown): ScanOutcome => ({ ok: false, error }),
+    );
+}
+
+/**
+ * Spans a scanner found, or none if it failed.
+ *
+ * @param scan
+ *   Scanner outcome.
+ * @returns
+ *   Its spans.
+ */
+function spansOf(scan: ScanOutcome): DetectedSpan[] {
+  return scan.ok ? scan.spans : [];
+}
+
+/**
+ * Find card numbers with Arcjet's card detection in `@arcjet/analyze`.
+ *
+ * @param context
+ *   Backend context.
+ * @param value
+ *   Text to scan.
+ * @returns
+ *   Card number spans, in UTF-16 code units.
+ */
+async function detectCardNumbers(
+  context: SensitiveInfoBackendContext,
+  value: string,
+): Promise<DetectedSpan[]> {
+  const result = await detectSensitiveInfo(
+    { log: context.log, characteristics: [] },
+    value,
+    { tag: "deny", val: [{ tag: "credit-card-number" }] },
+    1,
+  );
+  return result.denied
+    .filter((entity) => entity.identifiedType.tag === "credit-card-number")
+    .map((entity) => ({ start: entity.start, end: entity.end, type: "CREDIT_CARD_NUMBER" }));
 }
 
 /**
@@ -154,6 +221,11 @@ function mergeSpans(groups: ReadonlyArray<ReadonlyArray<DetectedSpan>>): Detecte
  * - `"URL"`
  * - `"IP_ADDRESS"`
  * - `"SSN"`
+ *
+ * Detected by Arcjet's card detection in `@arcjet/analyze`, the same as the
+ * default backend; card labels from recognizers and the model are ignored
+ * (if card detection, the model or a recognizer fails, the backend reports the
+ * error with whatever the rest of the scan denied):
  * - `"CREDIT_CARD_NUMBER"`
  *
  * The token-based `detect` callback of the `sensitiveInfo` rule is **not** used
@@ -211,13 +283,35 @@ export function rampart(options: RampartOptions = {}): SensitiveInfoBackend {
         );
       }
 
-      const [modelSpans, recognizerSpans] = await Promise.all([
-        runModel(value),
-        Promise.resolve(runRecognizers(value, recognizers)),
+      // Each scanner is settled on its own, so one that fails cannot discard
+      // what the others found.
+      // Each recognizer is settled on its own too, so one that throws keeps
+      // what the others found; their spans keep the recognizers' order.
+      const [modelScan, cardScan, ...recognizerScans] = await Promise.all([
+        settle(() => runModel(value)),
+        settle(() => detectCardNumbers(context, value)),
+        ...recognizers.map((recognizer) => settle(() => runRecognizers(value, [recognizer]))),
       ]);
+      const modelSpans = spansOf(modelScan);
+      const cardSpans = spansOf(cardScan);
+      const recognizerSpans = recognizerScans.flatMap(spansOf);
+      const failed = [modelScan, cardScan, ...recognizerScans].find((scan) => !scan.ok);
 
+      // Card numbers come from Arcjet's card detection alone, the same
+      // definition the default backend and the server use, so the model's own
+      // card labels, and a recognizer's, are ignored. Cards are kept apart from the merge, where a
+      // longer overlapping span would otherwise replace them, and a span that
+      // lies within a card names the same digits, so it is dropped.
       // Recognizers take precedence over the model on overlapping text.
-      const merged = mergeSpans([recognizerSpans, modelSpans]);
+      const withinCard = (span: DetectedSpan) =>
+        cardSpans.some((card) => card.start <= span.start && span.end <= card.end);
+      const merged = [
+        ...cardSpans,
+        ...mergeSpans([
+          recognizerSpans.filter((span) => span.type !== "CREDIT_CARD_NUMBER" && !withinCard(span)),
+          modelSpans.filter((span) => span.type !== "CREDIT_CARD_NUMBER" && !withinCard(span)),
+        ]),
+      ].sort((a, b) => a.start - b.start || a.end - b.end);
 
       const listed = new Set<ArcjetSensitiveInfoType>(entities.val.map(fromAnalyzeEntity));
       const denyListed = entities.tag === "deny";
@@ -239,6 +333,17 @@ export function rampart(options: RampartOptions = {}): SensitiveInfoBackend {
         } else {
           allowed.push(entity);
         }
+      }
+
+      // Without every scanner the result is incomplete, so the failure is
+      // always reported, never a clean result. It carries what the rest of
+      // the scan denied, which the rule still enforces.
+      if (typeof failed !== "undefined" && !failed.ok) {
+        const error = new Error("sensitive info detection failed, so the scan is incomplete", {
+          cause: failed.error,
+        });
+        error.name = "SensitiveInfoIncompleteScanError";
+        throw Object.assign(error, { denied });
       }
 
       return { allowed, denied };

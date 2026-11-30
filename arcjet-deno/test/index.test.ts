@@ -70,6 +70,7 @@ test("`@arcjet/deno`", async function (t) {
       "ArcjetSensitiveInfoReason",
       "ArcjetShieldReason",
       "ArcjetThreatIntelligence",
+      "SensitiveInfoIncompleteScanError",
       "botCategories",
       "cloudflare",
       "createRemoteClient",
