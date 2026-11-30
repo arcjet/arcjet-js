@@ -1215,6 +1215,19 @@ describe("Primitive > sensitiveInfo", () => {
       assert.equal(result.reason.message, "sensitive info scan incomplete; denying what it found");
     });
 
+    test("does not keep a configured backend's error message", async () => {
+      const backend = {
+        detect: mock.fn(async () => {
+          throw new Error(`model failed on ${secret}`);
+        }),
+      };
+      const [rule] = sensitiveInfo({ mode: "LIVE", deny: ["GIVEN_NAME"], backend });
+      const result = await rule.protect(ruleContext(), details);
+      assert.equal(result.conclusion, "ERROR");
+      assert.ok(result.reason instanceof ArcjetErrorReason);
+      assert.equal(result.reason.message, "sensitive info backend failed");
+    });
+
     test("reports an incomplete scan that denied nothing as an error", async () => {
       const backend = {
         detect: mock.fn(async () => {

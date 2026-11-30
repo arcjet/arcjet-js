@@ -846,14 +846,14 @@ async function ruleBodyToProto(
                 .filter((entity) => entity !== undefined),
             }),
           };
-        } catch (err: unknown) {
+        } catch {
           resultDurationMs = BigInt(Math.round(performance.now() - evalStart));
           localResult = {
             case: "resultError" as const,
             value: create(ResultErrorSchema, {
-              // Only the error's name: this is sent to Arcjet, and a
-              // backend's message can quote the scanned text.
-              message: `sensitive info backend error: ${err instanceof Error ? err.name : "unknown"}`,
+              // Fixed: this is sent to Arcjet, and a backend's error, its
+              // name included, can quote the scanned text.
+              message: "sensitive info backend failed",
               code: "SENSITIVE_INFO_ERROR",
             }),
           };

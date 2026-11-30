@@ -82,27 +82,39 @@ function overlaps(a: DetectedSpan, b: DetectedSpan): boolean {
 }
 
 /**
- * Outcome of one scanner: its spans, or the error it failed with.
+ * Outcome of one scanner: its spans, or that it failed and with what.
  */
-interface ScanOutcome {
-  spans: DetectedSpan[];
-  error: unknown;
-}
+type ScanOutcome = { ok: true; spans: DetectedSpan[] } | { ok: false; error: unknown };
 
 /**
  * Settle a scanner without rejecting, so one that fails cannot discard what
- * the others found.
+ * the others found. A scanner that throws synchronously, or rejects with no
+ * reason, still counts as failed.
  *
- * @param spans
- *   Scanner result.
+ * @param scan
+ *   Scanner to run.
  * @returns
- *   Its spans, or no spans and the error.
+ *   Its spans, or the error it failed with.
  */
-function settle(spans: Promise<DetectedSpan[]>): Promise<ScanOutcome> {
-  return spans.then(
-    (found) => ({ spans: found, error: undefined }),
-    (error: unknown) => ({ spans: [], error }),
-  );
+function settle(scan: () => DetectedSpan[] | Promise<DetectedSpan[]>): Promise<ScanOutcome> {
+  return Promise.resolve()
+    .then(scan)
+    .then(
+      (spans): ScanOutcome => ({ ok: true, spans }),
+      (error: unknown): ScanOutcome => ({ ok: false, error }),
+    );
+}
+
+/**
+ * Spans a scanner found, or none if it failed.
+ *
+ * @param scan
+ *   Scanner outcome.
+ * @returns
+ *   Its spans.
+ */
+function spansOf(scan: ScanOutcome): DetectedSpan[] {
+  return scan.ok ? scan.spans : [];
 }
 
 /**
@@ -273,13 +285,17 @@ export function rampart(options: RampartOptions = {}): SensitiveInfoBackend {
 
       // Each scanner is settled on its own, so one that fails cannot discard
       // what the others found.
-      const scans = await Promise.all([
-        settle(Promise.resolve().then(() => runModel(value))),
-        settle(Promise.resolve().then(() => runRecognizers(value, recognizers))),
-        settle(detectCardNumbers(context, value)),
+      // Each recognizer is settled on its own too, so one that throws keeps
+      // what the others found; their spans keep the recognizers' order.
+      const [modelScan, cardScan, ...recognizerScans] = await Promise.all([
+        settle(() => runModel(value)),
+        settle(() => detectCardNumbers(context, value)),
+        ...recognizers.map((recognizer) => settle(() => runRecognizers(value, [recognizer]))),
       ]);
-      const [modelSpans, recognizerSpans, cardSpans] = scans.map((scan) => scan.spans);
-      const failed = scans.find((scan) => typeof scan.error !== "undefined");
+      const modelSpans = spansOf(modelScan);
+      const cardSpans = spansOf(cardScan);
+      const recognizerSpans = recognizerScans.flatMap(spansOf);
+      const failed = [modelScan, cardScan, ...recognizerScans].find((scan) => !scan.ok);
 
       // Card numbers come from Arcjet's card detection alone, the same
       // definition the default backend and the server use, so the model's own
@@ -322,7 +338,7 @@ export function rampart(options: RampartOptions = {}): SensitiveInfoBackend {
       // Without every scanner the result is incomplete, so the failure is
       // always reported, never a clean result. It carries what the rest of
       // the scan denied, which the rule still enforces.
-      if (typeof failed !== "undefined") {
+      if (typeof failed !== "undefined" && !failed.ok) {
         const error = new Error("sensitive info detection failed, so the scan is incomplete", {
           cause: failed.error,
         });

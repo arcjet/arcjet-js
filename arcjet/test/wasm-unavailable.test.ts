@@ -272,7 +272,9 @@ test("Wasm unavailable: local-only rules return ERROR with their rule ID", funct
   );
 
   assert.equal(customSensitiveInfo.conclusion, "ERROR");
-  assert.equal(customSensitiveInfo.message, "custom backend is down");
+  // A configured backend's message can quote the scanned value, so it is
+  // replaced with a fixed one.
+  assert.equal(customSensitiveInfo.message, "sensitive info backend failed");
 });
 
 test("Wasm unavailable: `protect()` still calls Decide", function () {

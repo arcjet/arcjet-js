@@ -435,3 +435,51 @@ test("a throwing recognizer is reported with what the rest of the scan denied", 
       (error as { denied?: unknown[] }).denied?.length === 1,
   );
 });
+
+function emailRecognizer(): DetectedSpan[] {
+  return [{ start: 5, end: 21, type: "EMAIL" }];
+}
+
+function surnameRecognizer(): DetectedSpan[] {
+  return [{ start: 26, end: 32, type: "SURNAME" }];
+}
+
+function throwingRecognizer(): DetectedSpan[] {
+  throw new Error("recognizer failed");
+}
+
+test("a throwing recognizer keeps what the other recognizers found, in either order", async function () {
+  const { context } = fakeContext();
+  const value = "mail jane@example.com and Rivera";
+
+  for (const recognizers of [
+    [emailRecognizer, throwingRecognizer, surnameRecognizer],
+    [throwingRecognizer, emailRecognizer, surnameRecognizer],
+    [emailRecognizer, surnameRecognizer, throwingRecognizer],
+  ]) {
+    const backend = rampart({ recognizers, runModel: stubModel([]) });
+    await assert.rejects(
+      backend.detect(context, value, denyEntities(["EMAIL", "SURNAME"])),
+      (error: unknown) =>
+        error instanceof Error &&
+        error.name === "SensitiveInfoIncompleteScanError" &&
+        (error as { denied?: unknown[] }).denied?.length === 2,
+    );
+  }
+});
+
+test("a scanner that rejects with no reason still makes the scan incomplete", async function () {
+  const { context } = fakeContext();
+  const backend = rampart({
+    recognizers: [],
+    runModel: () => Promise.reject(),
+  });
+
+  await assert.rejects(
+    backend.detect(context, "Hello Rivera", denyEntities(["SURNAME"])),
+    (error: unknown) =>
+      error instanceof Error &&
+      error.name === "SensitiveInfoIncompleteScanError" &&
+      (error as { denied?: unknown[] }).denied?.length === 0,
+  );
+});

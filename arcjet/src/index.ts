@@ -3248,19 +3248,27 @@ export function sensitiveInfo<
         } catch (error) {
           // A scan that failed part way still reports what it found: a
           // denial already known stands, with the error as its reason, so the
-          // failure is reported without letting the request through. That
-          // DENY is reported to Arcjet, so its message is fixed: a backend's
-          // error can quote the scanned value.
+          // failure is reported without letting the request through. Rule
+          // results can be reported to Arcjet, so the message is fixed for an
+          // incomplete scan and for any error from a configured backend,
+          // whose message can quote the scanned value. The default backend's
+          // errors are the SDK's own.
           const denied = incompleteScanDenied(error).length > 0;
+          let reason: ArcjetErrorReason;
+          if (denied) {
+            reason = new ArcjetErrorReason("sensitive info scan incomplete; denying what it found");
+          } else if (typeof options.backend !== "undefined") {
+            reason = new ArcjetErrorReason("sensitive info backend failed");
+          } else {
+            reason = new ArcjetErrorReason(error);
+          }
           return new ArcjetRuleResult({
             ruleId,
             fingerprint,
             ttl: 0,
             state,
             conclusion: denied ? "DENY" : "ERROR",
-            reason: new ArcjetErrorReason(
-              denied ? "sensitive info scan incomplete; denying what it found" : error,
-            ),
+            reason,
           });
         }
 
