@@ -8,7 +8,12 @@
  * @packageDocumentation
  */
 
-import { detectSensitiveInfo, type SensitiveInfoEntity } from "@arcjet/analyze";
+import {
+  detectSensitiveInfo,
+  type DetectedSensitiveInfoEntity,
+  type SensitiveInfoEntities,
+  type SensitiveInfoEntity,
+} from "@arcjet/analyze";
 import { create } from "@bufbuild/protobuf";
 
 import { type ArcjetMetadata, type LocalWarning, encodeMetadata } from "./metadata.ts";
@@ -571,6 +576,67 @@ function policyEvaluationFromProto(
  *
  * @internal
  */
+/**
+ * Entities a backend denied before its scan failed part way.
+ *
+ * A backend reports such a failure by throwing an error named
+ * `SensitiveInfoIncompleteScanError` with a `denied` array (see the `arcjet`
+ * package). Anything else, and any malformed entry, yields nothing.
+ *
+ * @param error
+ *   Value thrown by the backend.
+ * @returns
+ *   Well-formed denied entities.
+ */
+function incompleteScanDenied(error: unknown): DetectedSensitiveInfoEntity[] {
+  if (!(error instanceof Error) || error.name !== "SensitiveInfoIncompleteScanError") return [];
+  const denied: unknown = (error as { denied?: unknown }).denied;
+  if (!Array.isArray(denied)) return [];
+  return denied.filter(
+    (entity: unknown): entity is DetectedSensitiveInfoEntity =>
+      typeof entity === "object" &&
+      entity !== null &&
+      typeof (entity as { start?: unknown }).start === "number" &&
+      typeof (entity as { end?: unknown }).end === "number" &&
+      typeof (entity as { identifiedType?: unknown }).identifiedType === "object" &&
+      (entity as { identifiedType?: unknown }).identifiedType !== null,
+  );
+}
+
+/**
+ * Run a sensitive-info backend and return what it denied.
+ *
+ * A scan that failed part way still denies what it found, and the failure is
+ * logged. One that found nothing rethrows, so the caller reports the error.
+ *
+ * @param backend
+ *   Backend to run.
+ * @param value
+ *   Text to scan.
+ * @param entities
+ *   Entity filter.
+ * @param log
+ *   Logger.
+ * @returns
+ *   Denied entities.
+ */
+async function detectDenied(
+  backend: SensitiveInfoBackend,
+  value: string,
+  entities: SensitiveInfoEntities,
+  log: SensitiveInfoLimitLogger | undefined,
+): Promise<ReadonlyArray<DetectedSensitiveInfoEntity>> {
+  try {
+    const result = await backend.detect(analyzeContext, value, entities, { contextWindowSize: 1 });
+    return result.denied;
+  } catch (err: unknown) {
+    const denied = incompleteScanDenied(err);
+    if (denied.length === 0) throw err;
+    log?.warn("sensitive info scan incomplete; denying what it found");
+    return denied;
+  }
+}
+
 export type SensitiveInfoLimitLogger = {
   warn(message: string): void;
 };
@@ -746,14 +812,12 @@ async function ruleBodyToProto(
         };
       } else {
         try {
-          const result = await backend.detect(analyzeContext, rule.input.inputText, entities, {
-            contextWindowSize: 1,
-          });
+          const denied = await detectDenied(backend, rule.input.inputText, entities, log);
           resultDurationMs = BigInt(Math.round(performance.now() - evalStart));
 
           const deniedTypes = [
             ...new Set(
-              result.denied
+              denied
                 .map((d) => entityToString(d.identifiedType))
                 .filter((t): t is SensitiveInfoEntityType => t !== undefined),
             ),
@@ -761,13 +825,13 @@ async function ruleBodyToProto(
           localResult = {
             case: "resultComputed" as const,
             value: create(ResultLocalSensitiveInfoSchema, {
-              conclusion: result.denied.length > 0 ? GuardConclusion.DENY : GuardConclusion.ALLOW,
+              conclusion: denied.length > 0 ? GuardConclusion.DENY : GuardConclusion.ALLOW,
               // `detected`, like the evidence below, reports only recognized
               // denied entities. Allowed findings remain private and do not
               // affect the projected result.
               detected: deniedTypes.length > 0,
               detectedEntityTypes: deniedTypes,
-              detectedEntities: result.denied
+              detectedEntities: denied
                 .map((entity) => {
                   const type = entityToString(entity.identifiedType);
                   return type === undefined
