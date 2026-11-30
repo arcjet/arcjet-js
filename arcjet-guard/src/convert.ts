@@ -851,7 +851,9 @@ async function ruleBodyToProto(
           localResult = {
             case: "resultError" as const,
             value: create(ResultErrorSchema, {
-              message: err instanceof Error ? err.message : "sensitive info detection failed",
+              // Only the error's name: this is sent to Arcjet, and a
+              // backend's message can quote the scanned text.
+              message: `sensitive info backend error: ${err instanceof Error ? err.name : "unknown"}`,
               code: "SENSITIVE_INFO_ERROR",
             }),
           };

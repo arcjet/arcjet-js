@@ -1204,14 +1204,15 @@ describe("Primitive > sensitiveInfo", () => {
       ];
       const backend = {
         detect: mock.fn(async () => {
-          throw new SensitiveInfoIncompleteScanError("card detection failed", denied);
+          // The error quotes the scanned value, which the reported DENY must not.
+          throw new SensitiveInfoIncompleteScanError(`card detection failed on ${secret}`, denied);
         }),
       };
       const [rule] = sensitiveInfo({ mode: "LIVE", deny: ["GIVEN_NAME"], backend });
       const result = await rule.protect(ruleContext(), details);
       assert.equal(result.conclusion, "DENY");
       assert.ok(result.reason instanceof ArcjetErrorReason);
-      assert.match(result.reason.message, /card detection failed/);
+      assert.equal(result.reason.message, "sensitive info scan incomplete; denying what it found");
     });
 
     test("reports an incomplete scan that denied nothing as an error", async () => {
