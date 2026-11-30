@@ -13,14 +13,17 @@
  */
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, test, before, after } from "node:test";
 
 import { Miniflare } from "miniflare";
 import { rolldown } from "rolldown";
+import type { Plugin } from "rolldown";
 
 import { startHttpServer, getLastCapturedUserAgent } from "../../_shared/mock-server.ts";
 
-const WORKER_ENTRY = "test/runtime/cloudflare/worker.ts";
+const WORKER_ENTRY = new URL("./worker.ts", import.meta.url).pathname;
+const WASM_DIR = new URL("../../../../analyze-wasm/src/wasm/", import.meta.url);
 
 describe("Runtime: Cloudflare Workers (miniflare)", () => {
   let mf: Miniflare;
@@ -31,20 +34,41 @@ describe("Runtime: Cloudflare Workers (miniflare)", () => {
     const server = await startHttpServer();
     closeServer = server.close;
 
-    // Bundle the Worker in memory
+    // Workerd loads analyzer Wasm as compiled modules, as Wrangler does.
+    const wasmModules = new Set<string>();
+    const wasmExternal: Plugin = {
+      name: "wasm-external",
+      resolveId(id) {
+        if (!id.endsWith(".wasm")) return null;
+        const name = id.slice(id.lastIndexOf("/") + 1);
+        wasmModules.add(name);
+        return { id: name, external: true };
+      },
+    };
+
     const build = await rolldown({
       input: WORKER_ENTRY,
       platform: "neutral",
-      resolve: { extensions: [".ts", ".js", ".json"] },
+      plugins: [wasmExternal],
+      resolve: {
+        extensions: [".ts", ".js", ".json"],
+        conditionNames: ["workerd", "browser", "import", "default"],
+      },
       external: ["node:assert/strict"],
     });
     const { output } = await build.generate({ format: "esm" });
     await build.close();
 
     mf = new Miniflare({
-      script: output[0].code,
-      modules: true,
-      modulesRules: [{ type: "ESModule", include: ["**/*.js"] }],
+      modules: [
+        { type: "ESModule", path: "worker.js", contents: output[0].code },
+        ...Array.from(wasmModules, (name) => ({
+          type: "CompiledWasm" as const,
+          path: name,
+          contents: readFileSync(new URL(name, WASM_DIR)),
+        })),
+      ],
+      modulesRoot: "",
       compatibilityDate: "2025-09-01",
       compatibilityFlags: ["nodejs_compat"],
       bindings: { ARCJET_BASE_URL: server.baseUrl },
