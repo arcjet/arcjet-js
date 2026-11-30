@@ -2546,7 +2546,7 @@ describe("sensitive-info backend `maxInputChars`", () => {
     }
     // One size warning per oversized call, never the text.
     const sizeWarnings = warn.mock.calls.filter((call) =>
-      /exceeds the backend limit of 10/.test(String(call.arguments[0])),
+      String(call.arguments[0]).includes("exceeds the backend limit of 10"),
     );
     assert.equal(sizeWarnings.length, 2);
     assert.equal(JSON.stringify(warn.mock.calls).includes(secret), false);
