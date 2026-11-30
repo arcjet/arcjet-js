@@ -82,6 +82,30 @@ function overlaps(a: DetectedSpan, b: DetectedSpan): boolean {
 }
 
 /**
+ * Outcome of one scanner: its spans, or the error it failed with.
+ */
+interface ScanOutcome {
+  spans: DetectedSpan[];
+  error: unknown;
+}
+
+/**
+ * Settle a scanner without rejecting, so one that fails cannot discard what
+ * the others found.
+ *
+ * @param spans
+ *   Scanner result.
+ * @returns
+ *   Its spans, or no spans and the error.
+ */
+function settle(spans: Promise<DetectedSpan[]>): Promise<ScanOutcome> {
+  return spans.then(
+    (found) => ({ spans: found, error: undefined }),
+    (error: unknown) => ({ spans: [], error }),
+  );
+}
+
+/**
  * Find card numbers with Arcjet's card detection in `@arcjet/analyze`.
  *
  * @param context
@@ -188,7 +212,8 @@ function mergeSpans(groups: ReadonlyArray<ReadonlyArray<DetectedSpan>>): Detecte
  *
  * Detected by Arcjet's card detection in `@arcjet/analyze`, the same as the
  * default backend; card labels from recognizers and the model are ignored
- * (if card detection fails, the backend reports the error):
+ * (if card detection, the model or a recognizer fails, the backend reports the
+ * error with whatever the rest of the scan denied):
  * - `"CREDIT_CARD_NUMBER"`
  *
  * The token-based `detect` callback of the `sensitiveInfo` rule is **not** used
@@ -246,15 +271,15 @@ export function rampart(options: RampartOptions = {}): SensitiveInfoBackend {
         );
       }
 
-      const [modelSpans, recognizerSpans, cardScan] = await Promise.all([
-        runModel(value),
-        Promise.resolve(runRecognizers(value, recognizers)),
-        detectCardNumbers(context, value).then(
-          (spans) => ({ spans, error: undefined }),
-          (error: unknown) => ({ spans: [], error }),
-        ),
+      // Each scanner is settled on its own, so one that fails cannot discard
+      // what the others found.
+      const scans = await Promise.all([
+        settle(Promise.resolve().then(() => runModel(value))),
+        settle(Promise.resolve().then(() => runRecognizers(value, recognizers))),
+        settle(detectCardNumbers(context, value)),
       ]);
-      const cardSpans: DetectedSpan[] = cardScan.spans;
+      const [modelSpans, recognizerSpans, cardSpans] = scans.map((scan) => scan.spans);
+      const failed = scans.find((scan) => typeof scan.error !== "undefined");
 
       // Card numbers come from Arcjet's card detection alone, the same
       // definition the default backend and the server use, so the model's own
@@ -294,12 +319,12 @@ export function rampart(options: RampartOptions = {}): SensitiveInfoBackend {
         }
       }
 
-      // Without the card scan the result is incomplete, so the failure is
+      // Without every scanner the result is incomplete, so the failure is
       // always reported, never a clean result. It carries what the rest of
       // the scan denied, which the rule still enforces.
-      if (typeof cardScan.error !== "undefined") {
-        const error = new Error("card detection failed, so the scan is incomplete", {
-          cause: cardScan.error,
+      if (typeof failed !== "undefined") {
+        const error = new Error("sensitive info detection failed, so the scan is incomplete", {
+          cause: failed.error,
         });
         error.name = "SensitiveInfoIncompleteScanError";
         throw Object.assign(error, { denied });
