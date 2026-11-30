@@ -213,7 +213,9 @@ which takes the whole value and returns spans.
 Either way, card numbers come from Arcjet's card detection in
 `@arcjet/analyze`, which runs WebAssembly. A custom runtime must support
 WebAssembly. If card detection fails, the backend reports the error
-rather than a partial or clean result.
+rather than a clean result. The error carries what the rest of the scan denied,
+and the `sensitiveInfo` rule still denies those, with the error as the reason;
+with nothing denied, the rule result is an `ERROR`.
 
 
 ## Bundlers and frameworks

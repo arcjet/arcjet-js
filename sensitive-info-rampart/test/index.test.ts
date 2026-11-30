@@ -366,7 +366,7 @@ test("a recognizer's card labels are not used", async function () {
   assert.deepEqual(result.denied, []);
 });
 
-test("a failed card scan is reported, never a clean or partial result", async function (t) {
+test("a failed card scan is reported with what the rest of the scan denied", async function (t) {
   t.mock.method(WebAssembly, "instantiate", () => Promise.reject(new Error("no wasm")));
   const { context } = fakeContext();
   const backend = rampart({
@@ -374,12 +374,20 @@ test("a failed card scan is reported, never a clean or partial result", async fu
     runModel: stubModel([{ start: 6, end: 12, type: "SURNAME" }]),
   });
 
-  // Whatever is listed, and whatever else was found.
-  for (const entities of [
-    denyEntities(["CREDIT_CARD_NUMBER"]),
-    denyEntities(["SURNAME"]),
-    denyEntities(["EMAIL"]),
-  ]) {
-    await assert.rejects(backend.detect(context, "Hello Rivera", entities), /no wasm/);
+  // The surname is denied: the error carries it.
+  await assert.rejects(
+    backend.detect(context, "Hello Rivera", denyEntities(["SURNAME"])),
+    (error: unknown) =>
+      error instanceof Error &&
+      error.name === "SensitiveInfoIncompleteScanError" &&
+      (error as { denied?: unknown[] }).denied?.length === 1,
+  );
+  // Nothing is denied: the error carries no denial.
+  for (const entities of [denyEntities(["CREDIT_CARD_NUMBER"]), denyEntities(["EMAIL"])]) {
+    await assert.rejects(
+      backend.detect(context, "Hello Rivera", entities),
+      (error: unknown) =>
+        error instanceof Error && (error as { denied?: unknown[] }).denied?.length === 0,
+    );
   }
 });

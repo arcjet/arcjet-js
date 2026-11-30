@@ -22,6 +22,7 @@ test("arcjet", async function (t) {
       "ArcjetSensitiveInfoReason",
       "ArcjetShieldReason",
       "ArcjetThreatIntelligence",
+      "SensitiveInfoIncompleteScanError",
       "botCategories",
       "default",
       "detectBot",

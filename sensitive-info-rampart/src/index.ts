@@ -246,13 +246,15 @@ export function rampart(options: RampartOptions = {}): SensitiveInfoBackend {
         );
       }
 
-      // A card scan that fails rejects the whole call: without it the result
-      // would be incomplete, so the failure is reported, never a clean result.
-      const [modelSpans, recognizerSpans, cardSpans] = await Promise.all([
+      const [modelSpans, recognizerSpans, cardScan] = await Promise.all([
         runModel(value),
         Promise.resolve(runRecognizers(value, recognizers)),
-        detectCardNumbers(context, value),
+        detectCardNumbers(context, value).then(
+          (spans) => ({ spans, error: undefined }),
+          (error: unknown) => ({ spans: [], error }),
+        ),
       ]);
+      const cardSpans: DetectedSpan[] = cardScan.spans;
 
       // Card numbers come from Arcjet's card detection alone, the same
       // definition the default backend and the server use, so the model's own
@@ -290,6 +292,17 @@ export function rampart(options: RampartOptions = {}): SensitiveInfoBackend {
         } else {
           allowed.push(entity);
         }
+      }
+
+      // Without the card scan the result is incomplete, so the failure is
+      // always reported, never a clean result. It carries what the rest of
+      // the scan denied, which the rule still enforces.
+      if (typeof cardScan.error !== "undefined") {
+        const error = new Error("card detection failed, so the scan is incomplete", {
+          cause: cardScan.error,
+        });
+        error.name = "SensitiveInfoIncompleteScanError";
+        throw Object.assign(error, { denied });
       }
 
       return { allowed, denied };

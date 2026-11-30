@@ -1735,6 +1735,55 @@ export interface SensitiveInfoBackendOptions {
  * Backends may be asynchronous (such as model inference). They run in the
  * request path, so their latency directly affects request handling.
  */
+/**
+ * Error a {@linkcode SensitiveInfoBackend} throws when part of its scan failed,
+ * carrying what it denied from the rest.
+ *
+ * The `sensitiveInfo` rule reports the failure either way: with entities in
+ * `denied` the result is a `DENY` with an `ArcjetErrorReason`, otherwise an
+ * `ERROR`. A backend that cannot depend on this package may throw any `Error`
+ * whose `name` is `"SensitiveInfoIncompleteScanError"` and that has a `denied`
+ * array.
+ */
+export class SensitiveInfoIncompleteScanError extends Error {
+  /** Entities denied by the part of the scan that completed. */
+  readonly denied: ReadonlyArray<DetectedSensitiveInfoEntity>;
+
+  /**
+   * @param message
+   *   What failed.
+   * @param denied
+   *   Entities denied by the part of the scan that completed.
+   * @param options
+   *   Error options, such as the `cause`.
+   */
+  constructor(
+    message: string,
+    denied: ReadonlyArray<DetectedSensitiveInfoEntity>,
+    options?: ErrorOptions,
+  ) {
+    super(message, options);
+    this.name = "SensitiveInfoIncompleteScanError";
+    this.denied = denied;
+  }
+}
+
+/**
+ * Entities a backend error reports as already denied, or none.
+ *
+ * @param error
+ *   Error the backend threw.
+ * @returns
+ *   Denied entities.
+ */
+function incompleteScanDenied(error: unknown): ReadonlyArray<unknown> {
+  if (!(error instanceof Error) || error.name !== "SensitiveInfoIncompleteScanError") {
+    return [];
+  }
+  const denied: unknown = (error as { denied?: unknown }).denied;
+  return Array.isArray(denied) ? denied : [];
+}
+
 export interface SensitiveInfoBackend {
   /**
    * Largest input, in UTF-16 code units (`value.length`), the backend scans
@@ -3197,12 +3246,15 @@ export function sensitiveInfo<
             detect: convertedDetect,
           });
         } catch (error) {
+          // A scan that failed part way still reports what it found: a
+          // denial already known stands, with the error as its reason, so the
+          // failure is reported without letting the request through.
           return new ArcjetRuleResult({
             ruleId,
             fingerprint,
             ttl: 0,
             state,
-            conclusion: "ERROR",
+            conclusion: incompleteScanDenied(error).length > 0 ? "DENY" : "ERROR",
             reason: new ArcjetErrorReason(error),
           });
         }

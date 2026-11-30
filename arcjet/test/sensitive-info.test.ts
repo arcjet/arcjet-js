@@ -9,6 +9,7 @@ import arcjet, {
   ArcjetErrorReason,
   ArcjetReason,
   ArcjetSensitiveInfoReason,
+  SensitiveInfoIncompleteScanError,
   sensitiveInfo,
 } from "../dist/index.js";
 
@@ -1195,6 +1196,34 @@ describe("Primitive > sensitiveInfo", () => {
           `expected ${String(maxInputChars)} to be rejected`,
         );
       }
+    });
+
+    test("enforces what an incomplete scan denied, with the error as the reason", async () => {
+      const denied = [
+        { start: 3, end: 7, identifiedType: { tag: "custom" as const, val: "GIVEN_NAME" } },
+      ];
+      const backend = {
+        detect: mock.fn(async () => {
+          throw new SensitiveInfoIncompleteScanError("card detection failed", denied);
+        }),
+      };
+      const [rule] = sensitiveInfo({ mode: "LIVE", deny: ["GIVEN_NAME"], backend });
+      const result = await rule.protect(ruleContext(), details);
+      assert.equal(result.conclusion, "DENY");
+      assert.ok(result.reason instanceof ArcjetErrorReason);
+      assert.match(result.reason.message, /card detection failed/);
+    });
+
+    test("reports an incomplete scan that denied nothing as an error", async () => {
+      const backend = {
+        detect: mock.fn(async () => {
+          throw new SensitiveInfoIncompleteScanError("card detection failed", []);
+        }),
+      };
+      const [rule] = sensitiveInfo({ mode: "LIVE", deny: ["GIVEN_NAME"], backend });
+      const result = await rule.protect(ruleContext(), details);
+      assert.equal(result.conclusion, "ERROR");
+      assert.ok(result.reason instanceof ArcjetErrorReason);
     });
 
     test("denies input over the limit in LIVE mode without calling `detect`", async () => {
