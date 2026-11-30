@@ -67,14 +67,20 @@ console.log(ip); // => "1.1.1.1"
 ## API
 
 This package exports the identifiers
-[`findIp`][api-find-ip] and [`parseProxy`][api-parse-proxy].
+[`findIp`][api-find-ip],
+[`findIpDetails`][api-find-ip-details],
+[`resolveClientIp`][api-resolve-client-ip], and
+[`parseProxy`][api-parse-proxy].
 The default export is [`findIp`][api-find-ip].
 
 This package exports the [TypeScript][] types
 [`Cidr`][api-cidr],
+[`ClientIpDetails`][api-client-ip-details],
+[`ClientIpProvenance`][api-client-ip-provenance],
 [`Options`][api-options],
-[`Platform`][api-platform], and
-[`RequestLike`][api-request-like].
+[`Platform`][api-platform],
+[`RequestLike`][api-request-like], and
+[`ResolveOptions`][api-resolve-options].
 
 ### `Cidr`
 
@@ -148,6 +154,40 @@ by that platform.
 The found IP address (`string`), or an empty string if no IP could be
 determined.
 
+### `ClientIpDetails`
+
+The result of `findIpDetails` and `resolveClientIp` includes `ip` (an empty
+string when none was found), `provenance`, and `verified`. It also includes
+`header` when a request header supplied the address. `verified` describes
+whether the source was tied to a direct request or trusted path; it does not
+certify the surrounding network configuration.
+
+### `ClientIpProvenance`
+
+The source of an address, such as `direct`, `platform`, `trusted-proxy`,
+`unverified-header`, `manual`, `development`, `request`, or `none`.
+
+### `ResolveOptions`
+
+The [`Options`][api-options] fields plus `ipSrc` (a validated manual client
+IP) and `development` (which enables the `X-Arcjet-Ip` override and loopback
+fallback).
+
+### `findIpDetails(request[, options])`
+
+Resolves an address from a request with the same options as `findIp`, and
+returns [`ClientIpDetails`][api-client-ip-details] describing its source. The
+function does not log or send a decision. An address found only in an
+unverified forwarding header has `provenance: "unverified-header"` and
+`verified: false`.
+
+### `resolveClientIp(request[, options])`
+
+Resolves an address with [`ResolveOptions`][api-resolve-options] and returns
+[`ClientIpDetails`][api-client-ip-details]. A non-empty `ipSrc` takes
+precedence and must be a valid IPv4 or IPv6 address; an invalid value throws.
+The function does not log or send a decision.
+
 ### `parseProxy(value)`
 
 Parses a CIDR address string into a [`Cidr`][api-cidr] object, or returns
@@ -191,11 +231,16 @@ licensed under [MIT][request-ip-license] © Petar Bojinov.
 Our work cherry picks only what we need.
 
 [api-cidr]: #cidr
+[api-client-ip-details]: #clientipdetails
+[api-client-ip-provenance]: #clientipprovenance
 [api-find-ip]: #findiprequest-options
+[api-find-ip-details]: #findipdetailsrequest-options
 [api-options]: #options
 [api-parse-proxy]: #parseproxyvalue
 [api-platform]: #platform
 [api-request-like]: #requestlike
+[api-resolve-client-ip]: #resolveclientiprequest-options
+[api-resolve-options]: #resolveoptions
 [arcjet]: https://arcjet.com
 [request-ip-client-ip]: https://github.com/pbojinov/request-ip/blob/e1d0f4b/src/index.js#L55
 [request-ip-license]: https://github.com/pbojinov/request-ip/blob/e1d0f4b/LICENSE.md

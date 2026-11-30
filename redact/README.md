@@ -158,11 +158,35 @@ text reliably:
   that returns `[email]` for every email address
 - the candidate already contains a replacement that `redact` would produce
 
-Each call numbers its placeholders from `#0`, so two calls can produce the
-same placeholder for different values. Only use an `unredact` function on text
-derived from its own call's output. For example, in a chat app that redacts each
-message separately, keep every message's `unredact` with that message, or redact
-the whole conversation in one call.
+Each call numbers its placeholders from `#0`; they do not identify which call
+created them. Two calls that redact different emails can both produce
+`<Redacted email #0>`. Applying one call's `unredact` to the other call's output
+silently inserts the wrong email. `unredact` cannot detect this mix-up.
+
+For a chat conversation, redact the whole text sent to the model in one call
+and use only that call's `unredact` on its reply. If you redact turns
+separately, keep each redacted turn with its own `unredact`. Do not apply one
+turn's `unredact` to a combined conversation or reply containing placeholders
+from other turns.
+
+If you must restore a reply containing placeholders from multiple calls, give
+**every** call a distinct namespace with a custom `replace` function. Return
+a non-empty replacement for every detected entity; falling back to the default
+`#0` placeholders can recreate the collision. For example, use a random call
+ID and a counter in each replacement:
+
+```ts
+const message = "Contact me at john@example.com";
+const callId = crypto.randomUUID();
+let next = 0;
+const [redacted, unredact] = await redact(message, {
+  replace: (entity) => `<redacted:${callId}:${entity}:${next++}>`,
+});
+```
+
+Keep each call's `unredact` with its call ID, and apply it only to text that
+uses that call's replacements. A replacement must also be absent from the
+original input; otherwise `unredact` throws.
 
 To keep custom replacements reversible, make each one unique to its value and
 unlikely to appear in the text already, for example by including a counter:
