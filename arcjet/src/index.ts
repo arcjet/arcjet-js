@@ -2794,10 +2794,28 @@ const wasmSensitiveInfoBackend: SensitiveInfoBackend = {
 };
 
 /**
+ * An entity name compared for lookalikes: compatibility forms folded (so a
+ * full-width name matches its ASCII form), lower case, and only letters and
+ * digits. Letters and digits in any script count, so a name with a non-ASCII
+ * suffix is its own name.
+ *
+ * @param value
+ *   Entity name.
+ * @returns
+ *   Comparable form.
+ */
+function normalizeEntityName(value: string): string {
+  return value
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+/**
  * The built-in name that `name` most likely meant, when `name` is not built in
  * but looks like one: equal once case and punctuation are ignored, or, for
- * names of five or more characters, a prefix of a built-in or one edit (an
- * insertion, deletion, substitution or swap of neighbours) away from one.
+ * names of five or more letters and digits, a prefix of a built-in or one edit
+ * (an insertion, deletion, substitution or swap of neighbours) away from one.
  *
  * @param name
  *   Listed entity name.
@@ -2806,12 +2824,6 @@ const wasmSensitiveInfoBackend: SensitiveInfoBackend = {
  * @returns
  *   The built-in name, or `undefined`.
  */
-function normalizeEntityName(value: string): string {
-  // Letters and digits in any script count, so a name with a non-ASCII
-  // suffix is its own name.
-  return value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-}
-
 function lookalikeBuiltIn(name: string, builtIns: Iterable<string>): string | undefined {
   const wanted = normalizeEntityName(name);
   for (const builtIn of builtIns) {

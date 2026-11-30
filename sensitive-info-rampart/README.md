@@ -212,8 +212,9 @@ which takes the whole value and returns spans.
 
 Either way, card numbers come from Arcjet's card detection in
 `@arcjet/analyze`, which runs WebAssembly. A custom runtime must support
-WebAssembly. If card detection fails, the backend still denies on its other
-findings, and otherwise reports an error rather than a clean result.
+WebAssembly. If card detection fails, the backend logs a warning and finds card
+numbers with the built-in `creditCardRecognizer` instead, so a card is still
+denied.
 
 
 ## Bundlers and frameworks

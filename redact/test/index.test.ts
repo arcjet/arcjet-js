@@ -215,7 +215,13 @@ describe("ArcjetRedact", () => {
     });
 
     test("it will throw for a name that looks like a built-in entity, even with `detect`", async () => {
-      for (const name of ["credit-card", "emial", "Phone_Number", "ema\u0456l"]) {
+      for (const name of [
+        "credit-card",
+        "emial",
+        "Phone_Number",
+        "ema\u0456l",
+        "\uFF45\uFF4D\uFF41\uFF49\uFF4C",
+      ]) {
         await assert.rejects(
           redact("mail a@example.com", {
             // @ts-expect-error: not a built-in entity.
@@ -239,6 +245,17 @@ describe("ArcjetRedact", () => {
     });
   });
   describe("unredact()", () => {
+    test("it takes linear time when a replacement keeps a long plaintext", async () => {
+      const email = "a".repeat(8000) + "@example.com";
+      const text = email + " " + "a".repeat(200_000);
+      const start = Date.now();
+      const [redacted, unredact] = await redact(text, {
+        replace: (_entity, plaintext) => plaintext + "#",
+      });
+      assert.equal(unredact(redacted), text);
+      assert.ok(Date.now() - start < 2000, `took ${Date.now() - start} ms`);
+    });
+
     test("it returns when a replacement contains its original", async () => {
       const text = "mail quinn@example.com";
       const [redacted, unredact] = await redact(text, {
@@ -259,14 +276,13 @@ describe("ArcjetRedact", () => {
       assert.equal(unredact(redacted), text);
     });
 
-    test("it will throw when one replacement stands for different values", async () => {
-      await assert.rejects(
-        redact("mail a@example.com and b@example.com", {
-          entities: ["email"],
-          replace: () => "[email]",
-        }),
-        /one replacement stands for different values/,
-      );
+    test("it redacts but will not unredact when one replacement stands for different values", async () => {
+      const [redacted, unredact] = await redact("mail a@example.com and b@example.com", {
+        entities: ["email"],
+        replace: () => "[email]",
+      });
+      assert.equal(redacted, "mail [email] and [email]");
+      assert.throws(() => unredact(redacted), /one replacement stands for different values/);
     });
 
     test("it allows one replacement for repeats of the same value", async () => {
@@ -294,13 +310,27 @@ describe("ArcjetRedact", () => {
       assert.equal(unredact(redacted), "mail ");
     });
 
-    test("it will throw when the text already contains a replacement it would produce", async () => {
-      await assert.rejects(
-        redact("They wrote <Redacted email #0> in the docs. Mine is quinn@example.com", {
-          entities: ["email"],
-        }),
-        /redact cannot produce reversible output/,
+    test("it redacts but will not unredact when the text already contains a replacement", async () => {
+      const [redacted, unredact] = await redact(
+        "They wrote <Redacted email #0> in the docs. Mine is quinn@example.com",
+        { entities: ["email"] },
       );
+      assert.equal(
+        redacted,
+        "They wrote <Redacted email #0> in the docs. Mine is <Redacted email #0>",
+      );
+      assert.throws(() => unredact(redacted), /already contains a replacement/);
+    });
+
+    test("it unredacts a replacement right after a deleted value", async () => {
+      // Two values, the first deleted: only the second is restored.
+      let calls = 0;
+      const [redacted, unredact] = await redact("mail a@example.com b@example.com", {
+        entities: ["email"],
+        replace: () => (calls++ === 0 ? "" : "[b]"),
+      });
+      assert.equal(redacted, "mail  [b]");
+      assert.equal(unredact(redacted), "mail  b@example.com");
     });
 
     test("it will redact and unredact configured entities", async () => {

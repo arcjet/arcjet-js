@@ -180,6 +180,8 @@ describe("Primitive > sensitiveInfo", () => {
       "Ip-Address",
       // One non-ASCII substitution is still one edit.
       "EMA\u0406L",
+      // Full-width forms fold to ASCII.
+      "\uFF25\uFF2D\uFF21\uFF29\uFF2C",
     ]) {
       assert.throws(
         () =>

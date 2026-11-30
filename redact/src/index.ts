@@ -73,16 +73,7 @@ export type RedactOptions<
   replace?: (entity: ListedEntities, plaintext: string) => string | undefined;
 };
 
-/**
- * Turn an entity name into a `SensitiveInfoEntity`.
- *
- * See also `protocolSensitiveInfoEntitiesToAnalyze` in `arcjet/index.ts`.
- *
- * @param entity
- *   Entity name.
- * @returns
- *   Entity object.
- */
+/** Built-in entity names. */
 const builtInEntities: ReadonlySet<string> = new Set([
   "credit-card-number",
   "email",
@@ -91,10 +82,28 @@ const builtInEntities: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * An entity name compared for lookalikes: compatibility forms folded (so a
+ * full-width name matches its ASCII form), lower case, and only letters and
+ * digits. Letters and digits in any script count, so a name with a non-ASCII
+ * suffix is its own name.
+ *
+ * @param value
+ *   Entity name.
+ * @returns
+ *   Comparable form.
+ */
+function normalizeEntityName(value: string): string {
+  return value
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+/**
  * The built-in name that `name` most likely meant, when `name` is not built in
  * but looks like one: equal once case and punctuation are ignored, or, for
- * names of five or more characters, a prefix of a built-in or one edit (an
- * insertion, deletion, substitution or swap of neighbours) away from one.
+ * names of five or more letters and digits, a prefix of a built-in or one edit
+ * (an insertion, deletion, substitution or swap of neighbours) away from one.
  *
  * @param name
  *   Listed entity name.
@@ -103,12 +112,6 @@ const builtInEntities: ReadonlySet<string> = new Set([
  * @returns
  *   The built-in name, or `undefined`.
  */
-function normalizeEntityName(value: string): string {
-  // Letters and digits in any script count, so a name with a non-ASCII
-  // suffix is its own name.
-  return value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-}
-
 function lookalikeBuiltIn(name: string, builtIns: Iterable<string>): string | undefined {
   const wanted = normalizeEntityName(name);
   for (const builtIn of builtIns) {
@@ -148,6 +151,16 @@ function withinOneEdit(a: readonly string[], b: readonly string[]): boolean {
   return a.length > b.length ? same(a.slice(i + 1), b.slice(i)) : same(a.slice(i), b.slice(i + 1));
 }
 
+/**
+ * Turn an entity name into a `SensitiveInfoEntity`.
+ *
+ * See also `protocolSensitiveInfoEntitiesToAnalyze` in `arcjet/index.ts`.
+ *
+ * @param entity
+ *   Entity name.
+ * @returns
+ *   Entity object.
+ */
 function userEntitiesToWasm(entity: unknown): SensitiveInfoEntity {
   if (typeof entity !== "string") {
     throw new Error("redaction entities must be strings");
@@ -456,29 +469,38 @@ export async function redact<
   // before an entity shifts the cut and leaves part of the entity behind.
   const spans = resolveByteOffsets(candidate, redactions);
 
-  // Build the output in text order, recording where each replacement lands.
+  // Build the output in text order, recording where each non-empty
+  // replacement lands. An empty one deletes its value: it cannot be found
+  // again, so it is not recorded.
   let output = "";
   let cursor = 0;
   const inserted: Array<{ start: number; end: number }> = [];
   for (const [index, redaction] of redactions.entries()) {
     output += candidate.substring(cursor, spans[index].start);
-    inserted.push({ start: output.length, end: output.length + redaction.redacted.length });
+    if (redaction.redacted !== "") {
+      inserted.push({ start: output.length, end: output.length + redaction.redacted.length });
+    }
     output += redaction.redacted;
     cursor = spans[index].end;
   }
   output += candidate.substring(cursor);
 
+  // The redacted text is returned whatever follows: it never holds a
+  // detected value. What follows decides only whether `unredact` can restore
+  // it reliably; when it cannot, `unredact` throws instead of restoring
+  // something the text never held.
+  let notReversible: string | undefined;
+
   // The original for each replacement text. A replacement must stand for one
   // original, or unredact could restore the wrong value.
   const originals = new Map<string, string>();
   for (const redaction of redactions) {
-    // An empty replacement cannot be found again, so it cannot be restored.
     if (redaction.redacted === "") continue;
     const existing = originals.get(redaction.redacted);
     if (typeof existing !== "undefined" && existing !== redaction.original) {
-      throw new Error(
-        "redact cannot produce reversible output: one replacement stands for different values; make each `replace` result unique to its value",
-      );
+      notReversible =
+        "one replacement stands for different values; make each `replace` result unique to its value";
+      break;
     }
     originals.set(redaction.redacted, redaction.original);
   }
@@ -486,25 +508,27 @@ export async function redact<
   const matcher = new ReplacementMatcher(originals.keys());
 
   // Unredact finds replacements in one pass, so it must find exactly the
-  // replacements made here. Text that already held a replacement would be
-  // "restored" to something it never was.
-  let at = 0;
-  for (const match of matcher.find(output)) {
-    while (at < inserted.length && inserted[at].start < match.start) at++;
-    const expected = inserted[at];
-    if (
-      typeof expected === "undefined" ||
-      expected.start !== match.start ||
-      expected.end !== match.start + match.text.length
-    ) {
-      throw new Error(
-        "redact cannot produce reversible output: the text already contains a replacement it would produce; use a custom `replace` function",
+  // replacements made here, one to one and where they were made. Text that
+  // already held a replacement would be "restored" to something it never was.
+  if (typeof notReversible === "undefined") {
+    const found = matcher.find(output);
+    const exact =
+      found.length === inserted.length &&
+      found.every(
+        (match, index) =>
+          inserted[index].start === match.start &&
+          inserted[index].end === match.start + match.text.length,
       );
+    if (!exact) {
+      notReversible =
+        "the text already contains a replacement it would produce; use a custom `replace` function";
     }
-    at++;
   }
 
   function unredact(input: string): string {
+    if (typeof notReversible !== "undefined") {
+      throw new Error(`unredact cannot restore this text: ${notReversible}`);
+    }
     let result = "";
     let cursor = 0;
     // Replaced text is never searched again, so a replacement that contains
@@ -519,36 +543,62 @@ export async function redact<
   return [output, unredact];
 }
 
-interface TrieNode {
-  children: Map<string, TrieNode>;
-  text: string | undefined;
+interface AutomatonNode {
+  next: Map<number, number>;
+  /** Node for the longest proper suffix that is also in the automaton. */
+  fail: number;
+  /** Length of the longest text that is a suffix of this node's string. */
+  longest: number;
+  depth: number;
 }
 
 /**
- * Finds replacement texts in a string. The texts share one prefix tree, so
- * each position costs at most the length of the longest text, however many
- * texts share a prefix such as `<Redacted`.
+ * Finds replacement texts in a string in time linear in its length, however
+ * long or many the texts are.
+ *
+ * It is an Aho-Corasick automaton over the reversed texts, by UTF-16 code
+ * unit. Scanning the string backwards through it gives, at each position, the
+ * longest text that starts there; a forward pass then takes the leftmost and
+ * longest one and resumes after it.
  */
 class ReplacementMatcher {
-  #root: TrieNode = { children: new Map(), text: undefined };
+  #nodes: AutomatonNode[] = [{ next: new Map(), fail: 0, longest: 0, depth: 0 }];
 
   /**
    * @param texts
    *   Replacement texts. Empty texts are ignored.
    */
   constructor(texts: Iterable<string>) {
+    const nodes = this.#nodes;
     for (const text of texts) {
       if (text === "") continue;
-      let node = this.#root;
-      for (const char of text) {
-        let child = node.children.get(char);
+      let node = 0;
+      for (let index = text.length - 1; index >= 0; index--) {
+        const unit = text.charCodeAt(index);
+        let child = nodes[node].next.get(unit);
         if (typeof child === "undefined") {
-          child = { children: new Map(), text: undefined };
-          node.children.set(char, child);
+          child = nodes.length;
+          nodes.push({ next: new Map(), fail: 0, longest: 0, depth: nodes[node].depth + 1 });
+          nodes[node].next.set(unit, child);
         }
         node = child;
       }
-      node.text = text;
+      nodes[node].longest = nodes[node].depth;
+    }
+    // Breadth first, so a node's failure target is final before its children.
+    const queue = [...nodes[0].next.values()];
+    for (let head = 0; head < queue.length; head++) {
+      const node = queue[head];
+      for (const [unit, child] of nodes[node].next) {
+        let fail = nodes[node].fail;
+        while (fail !== 0 && !nodes[fail].next.has(unit)) fail = nodes[fail].fail;
+        const target = nodes[fail].next.get(unit);
+        if (typeof target !== "undefined" && target !== child) nodes[child].fail = target;
+        if (nodes[child].longest === 0) {
+          nodes[child].longest = nodes[nodes[child].fail].longest;
+        }
+        queue.push(child);
+      }
     }
   }
 
@@ -563,24 +613,33 @@ class ReplacementMatcher {
    *   Matches in order.
    */
   find(value: string): Array<{ start: number; text: string }> {
+    const nodes = this.#nodes;
     const matches: Array<{ start: number; text: string }> = [];
+    if (nodes.length === 1 || value === "") return matches;
+    // Length of the longest text that starts at each index.
+    const longestAt = new Uint32Array(value.length);
+    let node = 0;
+    for (let index = value.length - 1; index >= 0; index--) {
+      const unit = value.charCodeAt(index);
+      for (;;) {
+        const next = nodes[node].next.get(unit);
+        if (typeof next !== "undefined") {
+          node = next;
+          break;
+        }
+        if (node === 0) break;
+        node = nodes[node].fail;
+      }
+      longestAt[index] = nodes[node].longest;
+    }
     let index = 0;
     while (index < value.length) {
-      let node: TrieNode | undefined = this.#root;
-      let found: string | undefined;
-      let position = index;
-      while (typeof node !== "undefined" && position < value.length) {
-        const codePoint = value.codePointAt(position)!;
-        const char = String.fromCodePoint(codePoint);
-        node = node.children.get(char);
-        position += char.length;
-        if (typeof node?.text !== "undefined") found = node.text;
-      }
-      if (typeof found === "undefined") {
+      const length = longestAt[index];
+      if (length === 0) {
         index++;
       } else {
-        matches.push({ start: index, text: found });
-        index += found.length;
+        matches.push({ start: index, text: value.slice(index, index + length) });
+        index += length;
       }
     }
     return matches;

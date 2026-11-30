@@ -14,7 +14,7 @@ import type {
 import { fromAnalyzeEntity, toAnalyzeEntity } from "./entities.js";
 import { createModelRunner } from "./model.js";
 import type { ModelOptions, ModelRunner } from "./model.js";
-import { defaultRecognizers, runRecognizers } from "./recognizers.js";
+import { creditCardRecognizer, defaultRecognizers, runRecognizers } from "./recognizers.js";
 import type { DetectedSpan, Recognizer } from "./recognizers.js";
 
 export { rampartEntities } from "./entities.js";
@@ -82,20 +82,6 @@ function overlaps(a: DetectedSpan, b: DetectedSpan): boolean {
 }
 
 /**
- * Merge spans from several sources, resolving overlaps.
- *
- * The longer span wins, so a short recognizer match cannot delete a longer,
- * distinct entity it happens to overlap. When two overlapping spans are the same
- * length (such as a recognizer and the model labelling the exact same text), the
- * earlier group wins — the recognizer is deterministic and validated, so it is
- * authoritative for that text.
- *
- * @param groups
- *   Span groups in precedence order (highest first).
- * @returns
- *   Non-overlapping spans, ordered by start offset.
- */
-/**
  * Find card numbers with Arcjet's card detection in `@arcjet/analyze`.
  *
  * @param context
@@ -120,6 +106,20 @@ async function detectCardNumbers(
     .map((entity) => ({ start: entity.start, end: entity.end, type: "CREDIT_CARD_NUMBER" }));
 }
 
+/**
+ * Merge spans from several sources, resolving overlaps.
+ *
+ * The longer span wins, so a short recognizer match cannot delete a longer,
+ * distinct entity it happens to overlap. When two overlapping spans are the same
+ * length (such as a recognizer and the model labelling the exact same text), the
+ * earlier group wins — the recognizer is deterministic and validated, so it is
+ * authoritative for that text.
+ *
+ * @param groups
+ *   Span groups in precedence order (highest first).
+ * @returns
+ *   Non-overlapping spans, ordered by start offset.
+ */
 function mergeSpans(groups: ReadonlyArray<ReadonlyArray<DetectedSpan>>): DetectedSpan[] {
   const ranked = groups.flatMap((group, priority) => group.map((span) => ({ span, priority })));
 
@@ -185,6 +185,9 @@ function mergeSpans(groups: ReadonlyArray<ReadonlyArray<DetectedSpan>>): Detecte
  * - `"URL"`
  * - `"IP_ADDRESS"`
  * - `"SSN"`
+ *
+ * Detected by Arcjet's card detection in `@arcjet/analyze`, the same as the
+ * default backend; card labels from recognizers and the model are ignored:
  * - `"CREDIT_CARD_NUMBER"`
  *
  * The token-based `detect` callback of the `sensitiveInfo` rule is **not** used
@@ -250,7 +253,16 @@ export function rampart(options: RampartOptions = {}): SensitiveInfoBackend {
           (error: unknown) => ({ spans: [], error }),
         ),
       ]);
-      const cardSpans: DetectedSpan[] = cardScan.spans;
+      // Without the card scan, cards would go unreported, so the deprecated
+      // recognizer finds them instead: never report a clean result for text
+      // that was not scanned for cards.
+      let cardSpans: DetectedSpan[] = cardScan.spans;
+      if (typeof cardScan.error !== "undefined") {
+        context.log.warn(
+          "card detection failed, so card numbers were found with the built-in recognizer instead",
+        );
+        cardSpans = creditCardRecognizer(value);
+      }
 
       // Card numbers come from Arcjet's card detection alone, the same
       // definition the default backend and the server use, so the model's own
@@ -288,18 +300,6 @@ export function rampart(options: RampartOptions = {}): SensitiveInfoBackend {
         } else {
           allowed.push(entity);
         }
-      }
-
-      // Without the card scan the result is incomplete. A denial already found
-      // still stands; otherwise report the failure rather than a clean result.
-      if (typeof cardScan.error !== "undefined") {
-        if (denied.length > 0) {
-          context.log.warn(
-            "card detection failed, so card numbers were not scanned; denying on the other findings",
-          );
-          return { allowed, denied };
-        }
-        throw cardScan.error;
       }
 
       return { allowed, denied };
