@@ -2312,7 +2312,13 @@ describe("Request deadline", () => {
   test("a deadline denies by default and the adapter honors explicit fail-open", async () => {
     const arcjet = guardWithMock(async (_req, context) => {
       await new Promise<void>((resolve) => {
-        context.signal.addEventListener("abort", () => resolve(), { once: true });
+        context.signal.addEventListener(
+          "abort",
+          () => {
+            resolve();
+          },
+          { once: true },
+        );
       });
       context.signal.throwIfAborted();
       return create(GuardResponseSchema);
@@ -2538,9 +2544,11 @@ describe("sensitive-info backend `maxInputChars`", () => {
         assert.equal(body.value.localResult.value.conclusion, GuardConclusion.DENY);
       }
     }
-    // One warning per oversized call, never the text.
-    assert.equal(warn.mock.callCount(), 2);
-    assert.match(String(warn.mock.calls[0]?.arguments[0]), /exceeds the backend limit of 10/);
+    // One size warning per oversized call, never the text.
+    const sizeWarnings = warn.mock.calls.filter((call) =>
+      /exceeds the backend limit of 10/.test(String(call.arguments[0])),
+    );
+    assert.equal(sizeWarnings.length, 2);
     assert.equal(JSON.stringify(warn.mock.calls).includes(secret), false);
   });
 

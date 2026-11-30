@@ -29,6 +29,7 @@ import type {
 } from "../../src/rules.ts";
 import {
   createMockTransport,
+  noRulesAllow,
   tokenBucketAllow,
   tokenBucketDeny,
   fixedWindowAllow,
@@ -381,7 +382,7 @@ export const cases: TestCase[] = [
   },
 
   {
-    name: "server error result — fail-open",
+    name: "live server error denies an incomplete decision",
     async run(s) {
       const rule = s.tokenBucket({
         bucket: "test",
@@ -393,18 +394,20 @@ export const cases: TestCase[] = [
       const arcjet = guard(s, errorResult);
       const decision = await arcjet.guard({ label: "test", rules: [input] });
 
-      assert.equal(decision.conclusion, "ALLOW");
+      assert.equal(decision.conclusion, "DENY");
+      assert.equal(decision.reason, "ERROR");
       // oxlint-disable-next-line typescript/no-deprecated -- back-compat coverage of the deprecated hasError()
       assert.equal(decision.hasError(), true);
     },
   },
 
   {
-    name: "empty rules returns fail-open ALLOW",
+    name: "empty rules accepts an authoritative ALLOW",
     async run(s) {
-      const arcjet = guard(s, tokenBucketAllow);
+      const arcjet = guard(s, noRulesAllow);
       const decision = await arcjet.guard({ label: "test", rules: [] });
       assert.equal(decision.conclusion, "ALLOW");
+      assert.equal(decision.hasFailedOpen(), false);
       // oxlint-disable-next-line typescript/no-deprecated -- back-compat coverage of the deprecated hasError()
       assert.equal(decision.hasError(), true);
     },
@@ -584,16 +587,14 @@ export const cases: TestCase[] = [
     },
   },
   {
-    name: "the free guard() fails open when nothing is registered",
+    name: "the free guard() denies when nothing is registered",
     async run(s) {
       s.unregisterArcjet();
 
       const decision = await s.guard({ label: "test", rules: [] });
 
-      // Both halves matter: a plain ALLOW would pass the first assertion while
-      // being a silent bypass.
-      assert.equal(decision.conclusion, "ALLOW");
-      assert.equal(decision.hasFailedOpen(), true);
+      assert.equal(decision.conclusion, "DENY");
+      assert.equal(decision.reason, "ERROR");
     },
   },
   {
@@ -604,7 +605,8 @@ export const cases: TestCase[] = [
 
       const decision = await s.guard({ label: "test", rules: [] });
 
-      assert.equal(decision.hasFailedOpen(), true);
+      assert.equal(decision.conclusion, "DENY");
+      assert.equal(decision.reason, "ERROR");
     },
   },
 ];
