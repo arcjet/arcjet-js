@@ -48,6 +48,7 @@ test("`@arcjet/fastify`", async function (t) {
       "ArcjetSensitiveInfoReason",
       "ArcjetShieldReason",
       "ArcjetThreatIntelligence",
+      "SensitiveInfoIncompleteScanError",
       "botCategories",
       "cloudflare",
       "createRemoteClient",

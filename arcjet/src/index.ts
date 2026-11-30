@@ -1780,7 +1780,7 @@ function incompleteScanDenied(error: unknown): ReadonlyArray<unknown> {
   if (!(error instanceof Error) || error.name !== "SensitiveInfoIncompleteScanError") {
     return [];
   }
-  const denied: unknown = (error as { denied?: unknown }).denied;
+  const denied: unknown = Reflect.get(error, "denied");
   return Array.isArray(denied) ? denied : [];
 }
 

@@ -590,17 +590,18 @@ function policyEvaluationFromProto(
  */
 function incompleteScanDenied(error: unknown): DetectedSensitiveInfoEntity[] {
   if (!(error instanceof Error) || error.name !== "SensitiveInfoIncompleteScanError") return [];
-  const denied: unknown = (error as { denied?: unknown }).denied;
+  const denied: unknown = Reflect.get(error, "denied");
   if (!Array.isArray(denied)) return [];
-  return denied.filter(
-    (entity: unknown): entity is DetectedSensitiveInfoEntity =>
-      typeof entity === "object" &&
-      entity !== null &&
-      typeof (entity as { start?: unknown }).start === "number" &&
-      typeof (entity as { end?: unknown }).end === "number" &&
-      typeof (entity as { identifiedType?: unknown }).identifiedType === "object" &&
-      (entity as { identifiedType?: unknown }).identifiedType !== null,
-  );
+  return denied.filter((entity: unknown): entity is DetectedSensitiveInfoEntity => {
+    if (typeof entity !== "object" || entity === null) return false;
+    const identifiedType: unknown = Reflect.get(entity, "identifiedType");
+    return (
+      typeof Reflect.get(entity, "start") === "number" &&
+      typeof Reflect.get(entity, "end") === "number" &&
+      typeof identifiedType === "object" &&
+      identifiedType !== null
+    );
+  });
 }
 
 /**

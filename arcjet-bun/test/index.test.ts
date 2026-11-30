@@ -57,6 +57,7 @@ test("`@arcjet/bun`: should expose the public api", async function () {
     "ArcjetSensitiveInfoReason",
     "ArcjetShieldReason",
     "ArcjetThreatIntelligence",
+    "SensitiveInfoIncompleteScanError",
     "botCategories",
     "cloudflare",
     "createRemoteClient",
