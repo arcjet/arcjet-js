@@ -3207,7 +3207,16 @@ export function sensitiveInfo<
           // sensitive" for that token, and dropping it would move every later
           // result onto the wrong token.
           convertedDetect = (tokens: string[]) => {
-            return detect(tokens).map((e) =>
+            const run = () => {
+              try {
+                return detect(tokens);
+              } catch {
+                // The rule result can be reported to Arcjet, and the
+                // callback's error can quote the tokens it was given.
+                throw new Error("sensitive info `detect` callback failed");
+              }
+            };
+            return run().map((e) =>
               typeof e === "undefined" ? undefined : protocolSensitiveInfoEntitiesToAnalyze(e),
             );
           };

@@ -738,6 +738,45 @@ describe("Primitive > sensitiveInfo", () => {
     assert.equal(result.reason.message, "invalid entity type");
   });
 
+  test("it does not keep the message of a `detect` callback that throws", async () => {
+    const context = {
+      key: "test-key",
+      fingerprint: "test-fingerprint",
+      runtime: "test",
+      log: createMockLogger(),
+      characteristics: [],
+      cache: new MemoryCache<ArcjetCacheEntry>(),
+      getBody: () => Promise.resolve("this is bad"),
+    };
+    const details = {
+      ip: "172.100.1.1",
+      method: "GET",
+      protocol: "http:",
+      host: "example.com",
+      path: "/",
+      headers: new Headers(),
+      cookies: "",
+      query: "",
+      extra: {},
+    };
+
+    const [rule] = sensitiveInfo({
+      mode: "LIVE",
+      allow: [],
+      contextWindowSize: 1,
+      detect(tokens: string[]) {
+        throw new Error(`cannot classify ${tokens.join(" ")}`);
+      },
+    });
+    assert.equal(rule.type, "SENSITIVE_INFO");
+    const result = await rule.protect(context, details);
+    assert.equal(result.conclusion, "ERROR");
+    assert.equal(result.state, "RUN");
+    assert.notEqual(result.ruleId, "");
+    assert.ok(result.reason.isError());
+    assert.equal(result.reason.message, "sensitive info `detect` callback failed");
+  });
+
   test("it allows custom entities identified by a function that would have otherwise been blocked", async () => {
     const context = {
       key: "test-key",
