@@ -11,10 +11,10 @@ import type {
   SensitiveInfoBackendOptions,
 } from "arcjet";
 
-import { fromAnalyzeEntity, rampartEntities, toAnalyzeEntity } from "./entities.js";
+import { fromAnalyzeEntity, toAnalyzeEntity } from "./entities.js";
 import { createModelRunner } from "./model.js";
 import type { ModelOptions, ModelRunner } from "./model.js";
-import { creditCardRecognizer, defaultRecognizers, runRecognizers } from "./recognizers.js";
+import { defaultRecognizers, runRecognizers } from "./recognizers.js";
 import type { DetectedSpan, Recognizer } from "./recognizers.js";
 
 export { rampartEntities } from "./entities.js";
@@ -106,9 +106,6 @@ async function detectCardNumbers(
     .map((entity) => ({ start: entity.start, end: entity.end, type: "CREDIT_CARD_NUMBER" }));
 }
 
-/** Entity types Rampart and the SDK know. */
-const builtInTypes: ReadonlySet<string> = new Set(rampartEntities);
-
 /**
  * Merge spans from several sources, resolving overlaps.
  *
@@ -190,8 +187,8 @@ function mergeSpans(groups: ReadonlyArray<ReadonlyArray<DetectedSpan>>): Detecte
  * - `"SSN"`
  *
  * Detected by Arcjet's card detection in `@arcjet/analyze`, the same as the
- * default backend, or by {@linkcode creditCardRecognizer} if that fails; card
- * labels from recognizers and the model are ignored:
+ * default backend; card labels from recognizers and the model are ignored
+ * (if card detection fails, the backend reports the error):
  * - `"CREDIT_CARD_NUMBER"`
  *
  * The token-based `detect` callback of the `sensitiveInfo` rule is **not** used
@@ -249,24 +246,13 @@ export function rampart(options: RampartOptions = {}): SensitiveInfoBackend {
         );
       }
 
-      const [modelSpans, recognizerSpans, cardScan] = await Promise.all([
+      // A card scan that fails rejects the whole call: without it the result
+      // would be incomplete, so the failure is reported, never a clean result.
+      const [modelSpans, recognizerSpans, cardSpans] = await Promise.all([
         runModel(value),
         Promise.resolve(runRecognizers(value, recognizers)),
-        detectCardNumbers(context, value).then(
-          (spans) => ({ spans, error: undefined }),
-          (error: unknown) => ({ spans: [], error }),
-        ),
+        detectCardNumbers(context, value),
       ]);
-      // Without the card scan, the deprecated recognizer finds what cards it
-      // can. It misses layouts Arcjet's card detection finds, so what it
-      // finds is denied but finding nothing proves nothing (below).
-      let cardSpans: DetectedSpan[] = cardScan.spans;
-      if (typeof cardScan.error !== "undefined") {
-        context.log.warn(
-          "card detection failed, so card numbers were found with the built-in recognizer instead",
-        );
-        cardSpans = creditCardRecognizer(value);
-      }
 
       // Card numbers come from Arcjet's card detection alone, the same
       // definition the default backend and the server use, so the model's own
@@ -274,10 +260,7 @@ export function rampart(options: RampartOptions = {}): SensitiveInfoBackend {
       // longer overlapping span would otherwise replace them, and a span that
       // lies within a card names the same digits, so it is dropped.
       // Recognizers take precedence over the model on overlapping text.
-      // A fallback card is added but suppresses nothing: the recognizer is
-      // weaker than card detection, so it must not erase another finding.
       const withinCard = (span: DetectedSpan) =>
-        typeof cardScan.error === "undefined" &&
         cardSpans.some((card) => card.start <= span.start && span.end <= card.end);
       const merged = [
         ...cardSpans,
@@ -307,21 +290,6 @@ export function rampart(options: RampartOptions = {}): SensitiveInfoBackend {
         } else {
           allowed.push(entity);
         }
-      }
-
-      // A failed card scan with nothing denied is not a clean result when
-      // cards would be denied: report the failure instead.
-      const cardsDenied = denyListed
-        ? listed.has("CREDIT_CARD_NUMBER")
-        : !listed.has("CREDIT_CARD_NUMBER");
-      // Only a denial of a built-in or listed type counts: another can be
-      // dropped downstream.
-      const enforced = denied.some((entity) => {
-        const type = fromAnalyzeEntity(entity.identifiedType);
-        return builtInTypes.has(type) || listed.has(type);
-      });
-      if (typeof cardScan.error !== "undefined" && !enforced && cardsDenied) {
-        throw cardScan.error;
       }
 
       return { allowed, denied };

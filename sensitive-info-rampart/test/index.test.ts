@@ -366,7 +366,7 @@ test("a recognizer's card labels are not used", async function () {
   assert.deepEqual(result.denied, []);
 });
 
-test("a failed card scan still denies on the other findings", async function (t) {
+test("a failed card scan is reported, never a clean or partial result", async function (t) {
   t.mock.method(WebAssembly, "instantiate", () => Promise.reject(new Error("no wasm")));
   const { context } = fakeContext();
   const backend = rampart({
@@ -374,58 +374,12 @@ test("a failed card scan still denies on the other findings", async function (t)
     runModel: stubModel([{ start: 6, end: 12, type: "SURNAME" }]),
   });
 
-  const result = await backend.detect(context, "Hello Rivera", denyEntities(["SURNAME"]));
-
-  assert.deepEqual(result.denied, [
-    { start: 6, end: 12, identifiedType: { tag: "custom", val: "SURNAME" } },
-  ]);
-});
-
-test("a failed card scan finds cards with the built-in recognizer instead", async function (t) {
-  t.mock.method(WebAssembly, "instantiate", () => Promise.reject(new Error("no wasm")));
-  const { context } = fakeContext();
-  const backend = rampart({ recognizers: [], runModel: stubModel([]) });
-  const card = ["4111", "1111", "1111", "1111"].join(" ");
-
-  const result = await backend.detect(
-    context,
-    `card ${card} ok`,
+  // Whatever is listed, and whatever else was found.
+  for (const entities of [
     denyEntities(["CREDIT_CARD_NUMBER"]),
-  );
-  assert.deepEqual(result.denied, [
-    { start: 5, end: 5 + card.length, identifiedType: { tag: "credit-card-number" } },
-  ]);
-
-  // Finding nothing without the card scan is not a clean result when cards
-  // would be denied, whether or not the text holds a card the recognizer
-  // misses (repeated dashes, here).
-  await assert.rejects(
-    backend.detect(context, "nothing here", denyEntities(["CREDIT_CARD_NUMBER"])),
-    /no wasm/,
-  );
-  const missed = ["4111", "1111", "1111", "1111"].join("--");
-  await assert.rejects(
-    backend.detect(context, `card ${missed} ok`, denyEntities(["CREDIT_CARD_NUMBER"])),
-    /no wasm/,
-  );
-  // When cards are not denied, the result stands.
-  const notDenied = await backend.detect(context, "nothing here", denyEntities(["EMAIL"]));
-  assert.deepEqual(notDenied.denied, []);
-});
-
-test("a fallback card does not hide another finding", async function (t) {
-  t.mock.method(WebAssembly, "instantiate", () => Promise.reject(new Error("no wasm")));
-  const { context } = fakeContext();
-  // An 18-digit Luhn-valid number the recognizer reads as a card but card
-  // detection does not: the model's bank account inside it is still denied.
-  const value = "acct 400000000000000002";
-  const backend = rampart({
-    recognizers: [],
-    runModel: stubModel([{ start: 5, end: value.length, type: "BANK_ACCOUNT" }]),
-  });
-  const result = await backend.detect(context, value, denyEntities(["BANK_ACCOUNT"]));
-  assert.deepEqual(
-    result.denied.map((entity) => entity.identifiedType),
-    [{ tag: "custom", val: "BANK_ACCOUNT" }],
-  );
+    denyEntities(["SURNAME"]),
+    denyEntities(["EMAIL"]),
+  ]) {
+    await assert.rejects(backend.detect(context, "Hello Rivera", entities), /no wasm/);
+  }
 });
