@@ -148,8 +148,11 @@ The promise rejects when:
 - an entity name looks like a built-in one, such as `emails` or `credit-card`,
   even with a `detect` function
 
-The redacted string never holds a detected value. `unredact` throws instead of
-restoring when it could not restore the original text reliably:
+`redact` returns the redacted string even when it could not be restored
+reliably. With the default replacements it never holds a detected value; a
+custom `replace` must keep sensitive plaintext out of what it returns.
+`unredact` throws instead of restoring when it could not restore the original
+text reliably:
 
 - one replacement stands for different values, for example a custom `replace`
   that returns `[email]` for every email address

@@ -396,6 +396,19 @@ test("a failed card scan finds cards with the built-in recognizer instead", asyn
     { start: 5, end: 5 + card.length, identifiedType: { tag: "credit-card-number" } },
   ]);
 
-  const clean = await backend.detect(context, "nothing here", denyEntities(["CREDIT_CARD_NUMBER"]));
-  assert.deepEqual(clean.denied, []);
+  // Finding nothing without the card scan is not a clean result when cards
+  // would be denied, whether or not the text holds a card the recognizer
+  // misses (repeated dashes, here).
+  await assert.rejects(
+    backend.detect(context, "nothing here", denyEntities(["CREDIT_CARD_NUMBER"])),
+    /no wasm/,
+  );
+  const missed = ["4111", "1111", "1111", "1111"].join("--");
+  await assert.rejects(
+    backend.detect(context, `card ${missed} ok`, denyEntities(["CREDIT_CARD_NUMBER"])),
+    /no wasm/,
+  );
+  // When cards are not denied, the result stands.
+  const notDenied = await backend.detect(context, "nothing here", denyEntities(["EMAIL"]));
+  assert.deepEqual(notDenied.denied, []);
 });

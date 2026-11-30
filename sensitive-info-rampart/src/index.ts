@@ -187,7 +187,8 @@ function mergeSpans(groups: ReadonlyArray<ReadonlyArray<DetectedSpan>>): Detecte
  * - `"SSN"`
  *
  * Detected by Arcjet's card detection in `@arcjet/analyze`, the same as the
- * default backend; card labels from recognizers and the model are ignored:
+ * default backend, or by {@linkcode creditCardRecognizer} if that fails; card
+ * labels from recognizers and the model are ignored:
  * - `"CREDIT_CARD_NUMBER"`
  *
  * The token-based `detect` callback of the `sensitiveInfo` rule is **not** used
@@ -253,9 +254,9 @@ export function rampart(options: RampartOptions = {}): SensitiveInfoBackend {
           (error: unknown) => ({ spans: [], error }),
         ),
       ]);
-      // Without the card scan, cards would go unreported, so the deprecated
-      // recognizer finds them instead: never report a clean result for text
-      // that was not scanned for cards.
+      // Without the card scan, the deprecated recognizer finds what cards it
+      // can. It misses layouts Arcjet's card detection finds, so what it
+      // finds is denied but finding nothing proves nothing (below).
       let cardSpans: DetectedSpan[] = cardScan.spans;
       if (typeof cardScan.error !== "undefined") {
         context.log.warn(
@@ -300,6 +301,15 @@ export function rampart(options: RampartOptions = {}): SensitiveInfoBackend {
         } else {
           allowed.push(entity);
         }
+      }
+
+      // A failed card scan with nothing denied is not a clean result when
+      // cards would be denied: report the failure instead.
+      const cardsDenied = denyListed
+        ? listed.has("CREDIT_CARD_NUMBER")
+        : !listed.has("CREDIT_CARD_NUMBER");
+      if (typeof cardScan.error !== "undefined" && denied.length === 0 && cardsDenied) {
+        throw cardScan.error;
       }
 
       return { allowed, denied };
