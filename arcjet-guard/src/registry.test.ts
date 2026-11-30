@@ -96,17 +96,17 @@ describe("unregisterArcjet", () => {
 });
 
 describe("with nothing registered", () => {
-  test("guard() fails open rather than throwing", async () => {
+  test("guard() denies rather than throwing", async () => {
     const decision = await guard({ label: "test", rules: [] });
 
     // Both halves matter. A plain ALLOW would also satisfy the first
     // assertion, and that is the actual bug worth catching: a silent bypass
     // that looks exactly like a guard which ran and permitted the call.
-    assert.equal(decision.conclusion, "ALLOW");
-    assert.equal(decision.hasFailedOpen(), true);
+    assert.equal(decision.conclusion, "DENY");
+    assert.equal(decision.hasFailedOpen(), false);
   });
 
-  test("the fail-open decision carries an error result", async () => {
+  test("the denial carries an error result", async () => {
     const decision = await guard({ label: "test", rules: [] });
 
     const errors = decision.errorResults();

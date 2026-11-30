@@ -47,13 +47,13 @@ describe("version checking", () => {
     assert.equal(registeredClient(), undefined);
   });
 
-  test("a foreign-version registration makes the free calls fail open", async () => {
+  test("a foreign-version registration makes free Guard calls deny", async () => {
     writeSlot({ version: "0.0.0-other", client: recorder() });
 
     const decision = await guard({ label: "test", rules: [] });
 
-    assert.equal(decision.conclusion, "ALLOW");
-    assert.equal(decision.hasFailedOpen(), true);
+    assert.equal(decision.conclusion, "DENY");
+    assert.equal(decision.hasFailedOpen(), false);
   });
 
   test("a foreign-version incumbent is not displaced", () => {

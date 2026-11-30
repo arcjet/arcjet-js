@@ -290,7 +290,7 @@ function createGuardPlugin(
  *
  * On Guard error this helper fail-closes: it ALWAYS returns a deny
  * dict, never `undefined` (unless `onGuardError: "allow"`). Core
- * `protect()` / `guard()` stay fail-open.
+ * `protect()` keeps its request-protection behavior. `guard()` blocks incomplete live checks.
  *
  * Do not use ADK `SecurityPlugin` as the Arcjet policy gate.
  * `requireConfirmation` / `requestConfirmation` is HITL. After a

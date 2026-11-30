@@ -51,7 +51,8 @@
  * There is no first-class inbound deny channel, so there is no
  * `guardInbound`. Put prompt-injection (and other inbound rules) in
  * the application before the turn. Call `guard()` directly.
- * `guard()` fails open — callers must check `hasFailedOpen()`.
+ * `guard()` blocks incomplete live checks. Check
+ * `hasFailedOpen()` when supporting older Guard clients.
  *
  * ## `needsApproval` is HITL, not a policy gate.
  *

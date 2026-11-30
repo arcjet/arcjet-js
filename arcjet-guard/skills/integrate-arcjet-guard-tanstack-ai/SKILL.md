@@ -108,8 +108,7 @@ Ask only what you cannot infer from the code; suggest defaults.
    `onGuardError: "deny"`. Ask explicitly about inbound screening before
    `chat()`: failing closed there means the chat does not run for the
    duration of the outage, so `"allow"` is a routine and legitimate
-   choice at that one call site. `guard()` itself still fails open —
-   check `hasFailedOpen()`.
+   choice at that one call site.
 
 ## The six things readers get wrong
 
@@ -258,8 +257,7 @@ await chat({
 });
 ```
 
-There is no `guardInbound`. `guard()` fails open — always check
-`hasFailedOpen()`.
+There is no `guardInbound`. `guard()` returns an error denial when a required check is incomplete.
 
 ## Step 4: Correlation
 
@@ -347,3 +345,10 @@ When the app upgrades to TanStack AI 1.x, change the import to
 Note: capture events are fire-and-forget and batched, so events can lag the
 decisions they accompany by a few seconds. A dropped event is diagnosed,
 never thrown.
+
+## Guard availability
+
+Only proceed on an allow decision from a direct `guard()` call. The SDK
+returns an error denial when a required check cannot run. A wrapper's explicit
+`onGuardError: "allow"` override applies to eligible availability failures.
+Service denials and known live-rule denials still block.

@@ -11,6 +11,7 @@
 import { Logger } from "@arcjet/logger";
 import { create } from "@bufbuild/protobuf";
 import {
+  Code,
   ConnectError,
   type Transport,
   createClient as createConnectClient,
@@ -26,6 +27,7 @@ import {
   ruleToProto,
   decisionFromProto,
   decisionMembers,
+  hasLocalLiveDenial,
   type SensitiveInfoLimitLogger,
 } from "./convert.ts";
 import {
@@ -89,10 +91,7 @@ const CAPTURE_SOURCE_SDK = "sdk";
 /**
  * Deadline for a `guard()` call when `timeoutSeconds` is not set.
  *
- * Sized for the slowest rules rather than the fastest: content moderation and
- * prompt injection take materially longer than a rate-limit check, and a
- * deadline yields a fail-open decision, so a tight default drops those rules
- * instead of evaluating them.
+ * Sized for model-backed rules. Deadline expiry denies with an error result.
  */
 const DEFAULT_TIMEOUT_MS = 2000;
 
@@ -184,14 +183,8 @@ export function createGuardClient(options: GuardClientOptions): {
      *
      */
     async guard(opts: GuardOptions): Promise<Decision> {
-      // No local short-circuit on an empty rule set. The server accepts zero
-      // submissions and answers with an empty ALLOW plus an `AJ1002` response
-      // error, which arrives as a decision-level warning — so the decision
-      // carries a real id and `hasFailedOpen()` stays false. Answering locally
-      // instead would synthesize a fail-open decision, and a caller that treats
-      // a failed-open decision as "policy not evaluated" would read that as an
-      // outage. It also keeps the call site reachable by server-side policy
-      // that needs no client-supplied rule.
+      // Always contact the service, including for an empty submission list:
+      // remote policies can apply without any SDK rules.
       opts.signal?.throwIfAborted();
 
       // Metadata keys the SDK could not encode. These are reported to the server
@@ -212,7 +205,7 @@ export function createGuardClient(options: GuardClientOptions): {
       } catch (cause: unknown) {
         opts.signal?.throwIfAborted();
         const message = cause instanceof Error ? cause.message : "Policy input preparation failed";
-        return failOpen(message, toWarnings(requestMetadata.localWarnings));
+        return createUnavailableDecision(message, toWarnings(requestMetadata.localWarnings));
       }
       let sanitizePolicyInputs = preparedPolicy.sanitizeInputs;
 
@@ -290,7 +283,7 @@ export function createGuardClient(options: GuardClientOptions): {
       } catch (cause: unknown) {
         opts.signal?.throwIfAborted();
         const message = cause instanceof Error ? cause.message : "Local rule evaluation failed";
-        return failOpen(message, toWarnings(requestMetadata.localWarnings));
+        return createUnavailableDecision(message, toWarnings(requestMetadata.localWarnings));
       }
 
       opts.signal?.throwIfAborted();
@@ -301,7 +294,7 @@ export function createGuardClient(options: GuardClientOptions): {
       // Trim to the SDK ceiling across every metadata map on the request — the
       // envelope plus one per rule — so an oversized blob cannot push the request
       // past the 1 MiB protocol limit and get it rejected. A rejected request is
-      // a fail open, which would let metadata affect the decision.
+      // an error denial, which would let metadata affect the decision.
       warnings.push(
         ...requestMetadata.localWarnings,
         ...enforceMetadataBudget([
@@ -374,16 +367,35 @@ export function createGuardClient(options: GuardClientOptions): {
             : cause instanceof Error
               ? cause.message
               : "Unknown error";
-        return failOpen(message, toWarnings(warnings));
+        const transient =
+          !(cause instanceof ConnectError) ||
+          cause.code === Code.Unavailable ||
+          cause.code === Code.DeadlineExceeded ||
+          cause.code === Code.Internal ||
+          cause.code === Code.Unknown;
+        return createUnavailableDecision(
+          message,
+          toWarnings(warnings),
+          transient && !hasLocalLiveDenial(guardRequest.ruleSubmissions),
+        );
       }
 
       opts.signal?.throwIfAborted();
 
       try {
-        return decisionFromProto(response, opts.rules ?? [], toWarnings(warnings));
+        return decisionFromProto(
+          response,
+          opts.rules ?? [],
+          toWarnings(warnings),
+          guardRequest.ruleSubmissions,
+        );
       } catch (cause: unknown) {
         const message = cause instanceof Error ? cause.message : "Failed to parse server response";
-        return failOpen(message, toWarnings(warnings));
+        return createUnavailableDecision(
+          message,
+          toWarnings(warnings),
+          !hasLocalLiveDenial(guardRequest.ruleSubmissions),
+        );
       }
     },
 
@@ -650,14 +662,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   }
 }
 
-/**
- * Synthesize a fail-open ALLOW decision from a transport or server error.
- *
- * Used when the server returns a `ConnectError` (e.g. validation failure,
- * timeout, network error). The decision is ALLOW (fail-open) with a single
- * error result carrying the message, plus any client-side metadata warnings so
- * a dropped key is still reported when the call itself failed.
- */
+/** Convert SDK validation warnings to the public warning shape. */
 function toWarnings(localWarnings: readonly LocalWarning[]): readonly Warning[] {
   return localWarnings.map((warning) => ({
     code: warning.code,
@@ -666,25 +671,17 @@ function toWarnings(localWarnings: readonly LocalWarning[]): readonly Warning[] 
 }
 
 /**
- * Synthesize the fail-open ALLOW returned when a guard could not be evaluated.
- *
- * Shared with the registry so `guard()` with nothing registered degrades the
- * same way a transport failure does: an ALLOW carrying an error result, so
- * `hasFailedOpen()` reports true. Returning a plain ALLOW instead would be a
- * silent bypass — indistinguishable from a guard that ran and permitted the
- * call.
+ * Deny when the client cannot obtain a Guard decision. The rule result keeps
+ * the original error available to callers and adapters.
  *
  * @internal Not part of the public API. Unreachable outside the package: the
  * `exports` map lists no path that resolves here.
  */
-export function createFailOpenDecision(
+export function createUnavailableDecision(
   message: string,
   warnings: readonly Warning[] = [],
+  overridableUnavailable = false,
 ): Decision {
-  return failOpen(message, warnings);
-}
-
-function failOpen(message: string, warnings: readonly Warning[] = []): Decision {
   const errorResult: InternalResult = {
     conclusion: "ALLOW",
     reason: "ERROR",
@@ -696,14 +693,15 @@ function failOpen(message: string, warnings: readonly Warning[] = []): Decision 
   };
   const results = [errorResult];
   const d: InternalDecision = {
-    conclusion: "ALLOW" as const,
+    conclusion: "DENY" as const,
+    reason: "ERROR",
     id: "",
     results,
     // A transport failure is an error (the request could not be processed) and
     // is carried as the error result above, not a warning. `warnings` holds only
     // client-side metadata drops, which are independent of the failure.
-    ...decisionMembers("ALLOW", results, warnings),
-    [symbolArcjetInternal]: { results },
+    ...decisionMembers("DENY", results, warnings),
+    [symbolArcjetInternal]: { results, overridableUnavailable },
   };
   return d;
 }
@@ -754,7 +752,7 @@ function decisionFromPrivacySafeResponse(
   rules: readonly RuleWithInput[],
   warnings: readonly Warning[],
 ): Decision {
-  if (response.decision === undefined || response.decision.id.length === 0) {
+  if (response.decision?.conclusion !== GuardConclusion.DENY || response.decision.id.length === 0) {
     return localPolicyDenial(preparedPolicy, warnings);
   }
   return decisionFromProto(response, rules, warnings);

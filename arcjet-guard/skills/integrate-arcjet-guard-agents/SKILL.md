@@ -252,10 +252,7 @@ alerted on separately from a DENY decision. `ArcjetGuardUnavailableError` carrie
 `cause` (the guard call threw) or `decision` (a decision failed open), making the
 two distinguishable in a handler. The fail-closed tool result carries a fixed
 `retryAfterSeconds: 5` backoff hint. The capture `outcome` on that path is
-`"unavailable"`, not `"denied"`, so an operator can query the two separately. The
-layering resolves a potential confusion: the core `@arcjet/guard` client still
-fails open by construction and _reports_ it via `hasFailedOpen()`; these helpers
-_decide_ to block on it.
+`"unavailable"`, not `"denied"`, so an operator can query the two separately. Direct `guard()` returns an error denial for incomplete required checks.
 
 ## Metadata vocabulary
 
@@ -305,3 +302,10 @@ Guard still runs.
 
 Note: capture is fire-and-forget and batched, so events can lag the decisions
 they accompany by a few seconds. A dropped event is diagnosed, never thrown.
+
+## Guard availability
+
+Only proceed on an allow decision from a direct `guard()` call. The SDK
+returns an error denial when a required check cannot run. A wrapper's explicit
+`onGuardError: "allow"` override applies to eligible availability failures.
+Service denials and known live-rule denials still block.

@@ -61,8 +61,8 @@
  * There is no first-class inbound deny-dict channel, so there is no
  * `guardInbound`. Put prompt-injection (and other inbound rules) in
  * the application before `runner.runAsync()`. Call `guard()`
- * directly. `guard()` fails open — callers must check
- * `hasFailedOpen()`. `onUserMessageCallback` replaces the user
+ * directly. `guard()` blocks incomplete live checks. Check
+ * `hasFailedOpen()` when supporting older Guard clients. `onUserMessageCallback` replaces the user
  * message; it is not this policy gate.
  *
  * ## `requireConfirmation` / `requestConfirmation` is HITL, not a policy gate.

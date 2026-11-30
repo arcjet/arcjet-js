@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, test } from "node:test";
 
-import { createFailOpenDecision } from "../client.ts";
+import { createUnavailableDecision } from "../client.ts";
 import type { ArcjetGuard } from "../index.ts";
 import { registeredClient } from "../registration-slot.ts";
 import { capture, guard, registerArcjet, unregisterArcjet } from "../registry.ts";
@@ -13,7 +13,7 @@ import { registerTestClient } from "./index.ts";
 /** A client that does nothing, only to occupy the registration slot. */
 const occupant: ArcjetGuard = {
   guard(): Promise<Decision> {
-    return Promise.resolve(createFailOpenDecision("occupant"));
+    return Promise.resolve(createUnavailableDecision("occupant"));
   },
   capture(): void {},
   flush(): Promise<void> {
@@ -186,7 +186,7 @@ describe("the ./testing subpath", () => {
 
   test("no exports entry reaches the registry or the client", () => {
     // Strict `exports` encapsulation is what keeps `registerArcjetForTesting`,
-    // `createFailOpenDecision` and `normalizeCaptureEvent` internal: nothing
+    // `createUnavailableDecision` and `normalizeCaptureEvent` internal: nothing
     // listed here resolves to the modules that declare them, so importing one
     // throws ERR_PACKAGE_PATH_NOT_EXPORTED at the package boundary.
     const targets = JSON.stringify(exportsMap());
@@ -207,7 +207,7 @@ describe("the ./package.json subpath", () => {
 });
 
 describe("recording guards", () => {
-  test("records the guard call and answers fail-open", async () => {
+  test("records the guard call and denies", async () => {
     const arcjet = registerTestClient();
 
     const decision = await guard({ label: "tools.weather", rules: [] });
@@ -217,8 +217,8 @@ describe("recording guards", () => {
     // Fail-open rather than a plain ALLOW: no rule ran, and a plain ALLOW
     // would claim policy was evaluated. Note that helpers which fail closed on
     // a failed-open decision will therefore deny against this client.
-    assert.equal(decision.conclusion, "ALLOW");
-    assert.equal(decision.hasFailedOpen(), true);
+    assert.equal(decision.conclusion, "DENY");
+    assert.equal(decision.hasFailedOpen(), false);
   });
 
   test("flush resolves without a queue to drain", async () => {

@@ -24,6 +24,19 @@ and anything else that doesn't have an HTTP request object. If you're protecting
 HTTP routes, use a [framework SDK](https://github.com/arcjet/arcjet-js#sdks)
 like `@arcjet/next` or `@arcjet/node` instead.
 
+## Migrating to fail-closed Guard
+
+This is a breaking behavior change for direct `guard()` callers. Timeouts,
+unavailable responses, and missing or invalid verdicts for live checks now
+return `DENY` with reason `ERROR`. A missing result could previously look like
+an ordinary allow. Inspect `decision.errorResults()` and choose how to handle
+the denial at your call site.
+
+Tool and action wrappers block by default. Set `onGuardError: "allow"` on an
+individual wrapper to proceed after an eligible availability failure. A Guard
+service denial or a known live-rule denial still blocks. This migration applies
+to Guard APIs. HTTP `protect()` retains its existing failure behavior.
+
 ## Why Arcjet?
 
 Your app's AI features and agents take real actions, calling tools, reading data, hitting APIs. Arcjet runs inside that code and lets you enforce security on each action in real time, then audit what happened
@@ -118,12 +131,8 @@ if (decision.conclusion === "DENY") {
   throw new Error("Request denied");
 }
 
-// Check for failures (fail-open — errors don't cause denials). hasFailedOpen()
-// is true only when the conclusion is ALLOW because a rule or the decision
-// could not be processed — gate a fail-closed policy on it.
-if (decision.hasFailedOpen()) {
-  console.warn("Allowed only because evaluation failed open", decision.errorResults());
-}
+// Use errorResults() for diagnostics when a required check could not run.
+console.log(decision.errorResults());
 
 // Remotely configured policies use explicit typed inputs. SERVER values are
 // evaluated and retained by Arcjet; LOCAL values remain in SDK memory.
@@ -505,25 +514,8 @@ export async function refund(id: string): Promise<void> {
 
 ### What happens with nothing registered
 
-`guard()` returns a fail-open `ALLOW` carrying an error result, so
-`decision.hasFailedOpen()` is `true`. It does not throw — these functions behave
-exactly like the client methods they forward to, and the never-throw contract
-holds.
-
-```ts
-const decision = await guard({ label: "refund", rules: [limit(input)] });
-
-if (decision.hasFailedOpen()) {
-  // No rule was evaluated. Treat this as "policy did not run", not as a pass.
-}
-```
-
-`capture()` drops the event silently, and `flush()` resolves immediately.
-Nothing is logged: the client that would have carried a logger is the thing
-that is missing, so the only available sink would be an unconfigurable console
-warning on a request path — noise an application cannot turn off. The decision
-returned by `guard()` is the observable signal, and making the `capture()` case
-observable is planned as an opt-in on the call itself.
+`guard()` returns a `DENY` with reason `ERROR` and an error result.
+`capture()` and `flush()` remain best effort.
 
 ### Registering twice, and unregistering
 
@@ -531,8 +523,8 @@ Registration is version-checked. The slot is shared by every copy of
 `@arcjet/guard` in the process, so a registration is only used by the exact
 build that wrote it — the stored value is a live object whose internals are
 guaranteed within one build and not across them. A copy that finds a
-registration from another version leaves it alone and fails open, exactly as if
-nothing were registered, and reports `AJ3006` on its own logger. Two versions
+registration from another version returns an error denial and reports
+`AJ3006` on its own logger. Two versions
 in one process therefore do not share a client.
 
 Registration is also guarded. A second client does not displace the first — the
@@ -551,7 +543,7 @@ unregisterArcjet(); // nothing registered
 asymmetry is deliberate: requiring the client back would mean every teardown has
 to keep hold of it, which is the problem registration exists to avoid. The cost
 is that anything calling it clears the application's client and every free call
-afterwards fails open — so **libraries should not call it**. Libraries take a
+to `guard()` afterwards returns an error denial. **Libraries should avoid calling it.** Libraries take a
 client explicitly. That is a convention, not something the SDK enforces.
 
 An explicitly passed client always wins; the registered one is only consulted
@@ -619,11 +611,8 @@ a real `capture()`, so a call the real client would drop is not recorded here
 either. Recording itself is synchronous — once the code under test reaches
 `capture()`, the event is there with no flushing or waiting.
 
-`guard()` on the test client records the call and returns a fail-open `ALLOW`,
-because no rule actually ran. It is not a mock server and does not let you stub
-per-rule verdicts. One consequence worth knowing: helpers that fail closed on a
-failed-open decision — `guardTool`, `guardAction` — will therefore **deny**
-against this client.
+`guard()` on the test client records the call and returns `DENY` with reason
+`ERROR` because no rule ran. The recorder does not stub per-rule verdicts.
 
 ## Metadata
 
@@ -677,7 +666,7 @@ request's metadata exceeds 768 KiB in total (keys plus JSON-encoded values,
 counted before compression). That ceiling sits well above anything the server
 would accept — its own caps allow roughly 512 KiB in a single map — and exists
 only so oversized metadata cannot push a request past the 1 MiB protocol limit,
-where it would be rejected outright and fail open.
+where it would be rejected.
 
 Objects with a `toJSON()` method, including `Date`, are serialized by their
 `toJSON()` result. The Python SDK has no equivalent protocol and drops such values
@@ -699,7 +688,7 @@ const decision = await arcjet.guard({
 decision.conclusion; // "ALLOW" | "DENY"
 decision.reason; // "RATE_LIMIT" | "PROMPT_INJECTION" | ... (only on DENY)
 
-// Failure check (fail-open — errors don't cause denials)
+// Identify a failed-open decision from an older client
 decision.hasFailedOpen(); // true if ALLOW only because a rule/decision could not be processed
 decision.errorResults(); // the results that errored
 decision.warnings; // decision-level request-validation diagnostics
@@ -795,18 +784,11 @@ Methods available on both `RuleWithConfig` and `RuleWithInput`:
   });
   ```
 
-- **Handle failures explicitly.** The SDK fails open — an errored rule does not
-  cause a denial. Check `decision.hasFailedOpen()` to detect when a decision
-  returned `ALLOW` only because a rule or the decision could not be processed,
-  and inspect `decision.errorResults()` for the details. Gate a fail-closed
-  policy on it:
-
-  ```ts
-  if (decision.hasFailedOpen()) {
-    // Evaluation degraded — decide whether to proceed or deny.
-    console.error("Guard failed open", decision.errorResults());
-  }
-  ```
+- **Handle failures explicitly.** A timeout, unavailable policy, or incomplete
+  `LIVE` rule yields `DENY` with reason `ERROR`. Use
+  `decision.errorResults()` for diagnostics. `DRY_RUN` failures remain
+  observational. When accepting decisions from an older or custom client,
+  also block an `ALLOW` whose `hasFailedOpen()` returns true.
 
   `decision.hasError()` still works but is deprecated: it conflated request
   diagnostics with errors. Use `decision.warnings` for diagnostics and
@@ -1417,7 +1399,7 @@ gate for those — its `wrapToolCall` denies by returning a real
   if (decision.conclusion === "DENY") {
     throw new Error("message blocked");
   }
-  // `guard()` fails open, so an ALLOW is not proof the rules ran. Gate on
+  // `guard()` blocks incomplete live checks. For older Guard clients, gate on
   // `decision.hasFailedOpen()` here if this call site must fail closed; the
   // agent helpers below already default to that.
   await run(agent, userText, { context: appContext });
@@ -1643,7 +1625,7 @@ Never read `traceId`. Never use `SessionManager` or `agent.id`.
   wrap with `@arcjet/guard/vercel-ai/v7`. There is no `guardTool` (a throw
   from `execute` is swallowed into `{ error }` and is not a usable deny
   envelope), no `guardInbound` (screen with `guard()` before `chat()`;
-  `guard()` fails open — check `hasFailedOpen()`), and no `guardApproval`
+  `guard()` blocks incomplete live checks), and no `guardApproval`
   (`needsApproval` / `defineInterrupt` / `onInterruptBoundary` is human
   HITL, not policy). After a human yes, Guard still runs. Do not name
   anything `contentGuardMiddleware` (TanStack already has that name). Docs
@@ -1756,7 +1738,7 @@ Never read `traceId`. Never use `SessionManager` or `agent.id`.
 TanStack AI has no first-class inbound channel, so there is no
 `guardInbound`. Put prompt-injection (and other inbound rules) in the
 application before `chat()`. Call `guard()` directly. `guard()` fails
-open — callers must check `hasFailedOpen()`. TanStack's
+closed when a required check is incomplete. TanStack's
 `contentGuardMiddleware` redacts the stream; it is not this policy
 gate.
 
@@ -1789,7 +1771,7 @@ and does not skip this gate.
   and **not** the Python google-adk SDK. There is no `guardTool`
   (skip is the plugin return, not throw-from-execute), no
   `guardInbound` (screen with `guard()` before `Runner.runAsync`;
-  `guard()` fails open — check `hasFailedOpen()`), and no
+  `guard()` blocks incomplete live checks), and no
   `guardApproval` (`requireConfirmation` / `requestConfirmation` /
   `SecurityPlugin` CONFIRM is human HITL, not policy). After a human
   yes, Guard still runs. Do not use ADK `SecurityPlugin` as the
@@ -1859,7 +1841,7 @@ and does not skip this gate.
 There is no first-class inbound deny-dict channel, so there is no
 `guardInbound`. Put prompt-injection (and other inbound rules) in the
 application before `runner.runAsync()`. Call `guard()` directly.
-`guard()` fails open — callers must check `hasFailedOpen()`.
+`guard()` blocks incomplete live checks.
 `onUserMessageCallback` replaces the user message; it is not this
 policy gate.
 
@@ -1890,8 +1872,7 @@ not skip this gate.
   the Vercel AI SDK — do not also wrap with
   `@arcjet/guard/vercel-ai/v7`. There is no `guardTool` (the gate is
   the hook return, not throw-from-execute), no `guardInbound`
-  (screen with `guard()` before the turn; `guard()` fails open —
-  check `hasFailedOpen()`), and no `guardApproval` (`needsApproval`
+  (screen with `guard()` before the turn; `guard()` blocks incomplete live checks), and no `guardApproval` (`needsApproval`
   is human HITL, not policy). After a human yes, Guard still runs.
   Docs live at
   [`/guards/cloudflare-think/`](https://docs.arcjet.com/guards/cloudflare-think/).
@@ -1951,7 +1932,7 @@ not skip this gate.
 There is no first-class inbound deny channel, so there is no
 `guardInbound`. Put prompt-injection (and other inbound rules) in the
 application before the turn. Call `guard()` directly. `guard()` fails
-open — callers must check `hasFailedOpen()`.
+closed when a required check is incomplete.
 
 #### `needsApproval` is HITL, not a policy gate.
 
@@ -2167,41 +2148,32 @@ with its own ADR; there is still no public `@arcjet/guard/agents`.
 
 ### `onGuardError`: handling evaluation failures
 
-> `guard()` fails **open** by default. It is the lower-level client API: it
-> returns a decision and leaves the application in control of whether to
-> proceed. The agent helpers (`guardTool`, `guardAction`, Eve's `guardInbound`)
-> fail **closed** by default because they are designed to wrap tool calls and
-> actions that are assumed to be sensitive. The core client reports degraded
-> evaluation via `hasFailedOpen()`; the helpers decide to block on it.
+The core `guard()` returns `DENY` with reason `ERROR` when a required
+check cannot finish. Agent helpers default to blocking on evaluation failures.
+Set `onGuardError: "allow"` at a call site to proceed when the SDK could not
+obtain a verdict. A Guard service denial or a known rule denial still blocks.
 
-| API                                                     | Default on Arcjet outage                    | How to flip                        |
-| ------------------------------------------------------- | ------------------------------------------- | ---------------------------------- |
-| `guard()` (core)                                        | Allow (fail open), `hasFailedOpen()===true` | gate manually on `hasFailedOpen()` |
-| `guardTool` / `guardAction`                             | Deny (fail closed)                          | `onGuardError: "allow"`            |
-| Eve `guardInbound` / `guardApproval`                    | Deny (fail closed)                          | `onGuardError: "allow"`            |
-| Mastra `guardProcessor` / `guardHooks`                  | Deny (fail closed)                          | `onGuardError: "allow"`            |
-| Claude `guardTool` / `guardHooks`                       | Deny (fail closed)                          | `onGuardError: "allow"`            |
-| Claude Managed Agents `guardEvents` / `guardCustomTool` | Deny (fail closed)                          | `onGuardError: "allow"`            |
-| LangGraph `guardTool` / `guardToolNode`                 | Deny (fail closed)                          | `onGuardError: "allow"`            |
-| LangChain `guardTool` / `guardMiddleware`               | Deny (fail closed)                          | `onGuardError: "allow"`            |
-| OpenAI Agents `guardTool`                               | Deny (fail closed)                          | `onGuardError: "allow"`            |
-| Genkit `guardTool` / `guardMiddleware`                  | Deny (fail closed)                          | `onGuardError: "allow"`            |
-| Strands Agents `guardTool` / `guardHooks`               | Deny (fail closed)                          | `onGuardError: "allow"`            |
-| TanStack AI `guardMiddleware`                           | Deny (fail closed)                          | `onGuardError: "allow"`            |
-| Google ADK `guardPlugin`                                | Deny (fail closed)                          | `onGuardError: "allow"`            |
-| Cloudflare Think `guardHooks`                           | Deny (fail closed)                          | `onGuardError: "allow"`            |
+| API                                                     | Default on Arcjet outage | How to flip             |
+| ------------------------------------------------------- | ------------------------ | ----------------------- |
+| `guard()` (core)                                        | Deny with reason `ERROR` | The caller can retry    |
+| `guardTool` / `guardAction`                             | Deny (fail closed)       | `onGuardError: "allow"` |
+| Eve `guardInbound` / `guardApproval`                    | Deny (fail closed)       | `onGuardError: "allow"` |
+| Mastra `guardProcessor` / `guardHooks`                  | Deny (fail closed)       | `onGuardError: "allow"` |
+| Claude `guardTool` / `guardHooks`                       | Deny (fail closed)       | `onGuardError: "allow"` |
+| Claude Managed Agents `guardEvents` / `guardCustomTool` | Deny (fail closed)       | `onGuardError: "allow"` |
+| LangGraph `guardTool` / `guardToolNode`                 | Deny (fail closed)       | `onGuardError: "allow"` |
+| LangChain `guardTool` / `guardMiddleware`               | Deny (fail closed)       | `onGuardError: "allow"` |
+| OpenAI Agents `guardTool`                               | Deny (fail closed)       | `onGuardError: "allow"` |
+| Genkit `guardTool` / `guardMiddleware`                  | Deny (fail closed)       | `onGuardError: "allow"` |
+| Strands Agents `guardTool` / `guardHooks`               | Deny (fail closed)       | `onGuardError: "allow"` |
+| TanStack AI `guardMiddleware`                           | Deny (fail closed)       | `onGuardError: "allow"` |
+| Google ADK `guardPlugin`                                | Deny (fail closed)       | `onGuardError: "allow"` |
+| Cloudflare Think `guardHooks`                           | Deny (fail closed)       | `onGuardError: "allow"` |
 
-`onGuardError` is broader than Arcjet Cloud availability. It governs both an
-unexpected throw from `guard()` and an ALLOW decision whose `hasFailedOpen()`
-is `true`. With the default `"deny"`, either blocks the call; this can also
-happen on a deadline, response parse failure, local rule failure, missing
-decision, or server-returned rule error.
-
-When guard policy evaluation fails (e.g. the Arcjet API is unreachable), the
-SDK still allows the request to proceed — this is the platform's fail-open
-default. The agent-level helpers deliberately flip this default where needed,
-because they wrap consequential effects. Their `onGuardError` option controls
-what happens:
+`onGuardError` covers eligible availability failures, including transport
+failures, incomplete SDK rule verdicts, and policy resolver failures. It also
+covers a custom client throwing or reporting a legacy failed-open result.
+Service denials and known live-rule denials still block.
 
 - **Default: `"deny"`** — if the policy cannot be evaluated, the call is
   blocked. For AI tool calls and application actions, this is the safe choice.
@@ -2231,9 +2203,10 @@ what happens:
     through during an outage, explicitly set `onGuardError: "allow"`, where the
     human cost of rejecting a legitimate message exceeds the security cost.
 
-The layering resolves a potential confusion: the core `@arcjet/guard` client
-still fails open by construction and _reports_ it via `hasFailedOpen()`; the
-agent-level helpers _decide_ to block on it.
+The core Guard client returns an error denial on incomplete required checks.
+The action helpers default to blocking and can apply an explicit override to
+eligible availability failures. Service denials and known live-rule denials
+still block.
 
 ### The explicit-call alternative
 
@@ -2303,12 +2276,9 @@ so compute the rules at the call site and pass the array.
 
 ## Using the agent helpers
 
-> `guard()` fails **open** by default. It is the lower-level client API: it
-> returns a decision and leaves the application in control of whether to
-> proceed. The agent helpers (`guardTool`, `guardAction`, Eve's `guardInbound`)
-> fail **closed** by default because they are designed to wrap tool calls and
-> actions that are assumed to be sensitive. The core client reports degraded
-> evaluation via `hasFailedOpen()`; the helpers decide to block on it.
+Direct `guard()` and its wrappers block by default on incomplete live checks.
+Use `onGuardError: "allow"` on a wrapper for eligible availability failures.
+A service denial or a known live denial still blocks.
 
 ### End-to-end example
 
@@ -2400,7 +2370,7 @@ The `action` is the guard label: use `resource.verb` past tense (e.g. `order.loo
 
 ### Failure posture
 
-- **Guard errors** (API timeouts, network failures): Fail **closed** by default. Both unavailability signals — the `guard()` call throwing, and a decision whose `hasFailedOpen()` is true — block the call: `guardTool` returns `reason: "ERROR"` with `retryable: true` and `retryAfterSeconds: 5`, and `guardAction` throws `ArcjetGuardUnavailableError`. Set `onGuardError: "allow"` to opt back into fail-open, where the tool or action still runs. A warning is logged either way when `ARCJET_LOG_LEVEL` is `debug`, `info`, or `warn`.
+- **Guard errors** (API timeouts, network failures): Fail **closed** by default. Eligible availability failures block by default: `guardTool` returns `reason: "ERROR"` with `retryable: true` and `retryAfterSeconds: 5`, and `guardAction` throws `ArcjetGuardUnavailableError`. Set `onGuardError: "allow"` to run the tool or action after an eligible availability failure. Service denials and known live-rule denials still block. A warning is logged either way when `ARCJET_LOG_LEVEL` is `debug`, `info`, or `warn`.
 - **Policy callbacks** (`rules`, `metadata`, `action`, `sessionId`, `actor`, `inputs` given as functions): a callback that throws, rejects, or returns a value Guard cannot use never skips the guard call or the capture. Guard is called without that value — no local rules for `rules`, no policy metadata for `metadata`, no actor for `actor`, no inputs for `inputs`, the helper's default label (such as `tool.invoked`) for an `action` callback that throws or returns a non-string — so remote policy still evaluates the call. A DENY from Guard stands. Otherwise `onGuardError` decides as for a Guard error: `"deny"` (the default) blocks the call and records `outcome: "unavailable"` with the decision ID; `"allow"` lets it run and records `outcome: "degraded"` (`"allowed"` for a hook that only permits the call). `rules` must return an array of rules bound to their input, such as `limit({ key })`; `metadata` must return an object; `actor` must return a string; `inputs` must return an object whose values are built with `policyInput`. A string from an `action` callback is sent as it is: the service judges a label built at call time, and a rejected one is unevaluated policy, so `onGuardError` decides. Values given directly are sent as they are. A capture-only hook (Claude Agent SDK `PostToolUse`, Mastra `afterToolCall`, Strands `AfterToolCallEvent`) makes no guard call: it records the capture without the failed value — the default label for `action`, no policy metadata for `metadata` — keeps the `outcome` the tool produced, and logs a warning when `ARCJET_LOG_LEVEL` is `debug`, `info`, or `warn`.
 - **Capture events**: Fire-and-forget; never throw. They go through the client's [`capture()`](#capture), so a capture failure is diagnosed rather than raised, and it never fails the tool call or action it is recording.
 - **Missing correlation ID**: Guard checks still run (uncorrelated). The first uncorrelated tool call always warns; further ones respect `ARCJET_LOG_LEVEL`.
@@ -2573,11 +2543,11 @@ For an example with Genkit, see [`genkit-agent`](https://github.com/arcjet/examp
 
 For an example with Strands Agents, see [`strands-agent`](https://github.com/arcjet/examples/tree/main/examples/strands-agent) (follow-up on that same PR): inbound screening before `invoke()` / `stream()`, `guardTool` / `guardHooks` (deny, PII on args, rate limit, fail-closed), and a caller-owned id on `invocationState`. `interrupt()` is HITL, not a policy gate; `BeforeToolCallEvent.cancel` is the deny point for unwrapped tools. Docs slug: [`/guards/strands-agents/`](https://docs.arcjet.com/guards/strands-agents/).
 
-For an example with TanStack AI, see [`tanstack-agent`](https://github.com/arcjet/examples/tree/main/examples/tanstack-agent) (later follow-up; do not add it in this repo): inbound screening with `guard()` before `chat()` (check `hasFailedOpen()`), `guardMiddleware` on `chat({ middleware })` (skip-deny, abort-deny, rate limit, fail-closed), and a caller-owned id on `chat({ context })`. `needsApproval` / `defineInterrupt` / `onInterruptBoundary` is HITL, not a policy gate; `onGuardToolCall` is the deny point in `@arcjet/guard/tanstack-ai/v1`, and `onBeforeToolCall` in `/v0`. Docs slug: [`/guards/tanstack-ai/`](https://docs.arcjet.com/guards/tanstack-ai/).
+For an example with TanStack AI, see [`tanstack-agent`](https://github.com/arcjet/examples/tree/main/examples/tanstack-agent) (later follow-up; do not add it in this repo): inbound screening with `guard()` before `chat()` (require an allow decision), `guardMiddleware` on `chat({ middleware })` (skip-deny, abort-deny, rate limit, fail-closed), and a caller-owned id on `chat({ context })`. `needsApproval` / `defineInterrupt` / `onInterruptBoundary` is HITL, not a policy gate; `onGuardToolCall` is the deny point in `@arcjet/guard/tanstack-ai/v1`, and `onBeforeToolCall` in `/v0`. Docs slug: [`/guards/tanstack-ai/`](https://docs.arcjet.com/guards/tanstack-ai/).
 
-For an example with Google ADK JS, see [`google-adk-agent`](https://github.com/arcjet/examples/tree/main/examples/google-adk-agent) (later follow-up; do not add it in this repo): inbound screening with `guard()` before `Runner.runAsync` (check `hasFailedOpen()`), `guardPlugin` first in `new Runner({ plugins })` (deny-dict skip, rate limit, fail-closed), and a caller-owned id on helper options (`guardPlugin({ sessionId })`; wins over durable `state`). ADK `Context` has no nested `context` field. `requireConfirmation` / `requestConfirmation` / `SecurityPlugin` CONFIRM is HITL, not a policy gate; `beforeToolCallback` is the deny point. Docs slug: [`/guards/google-adk/`](https://docs.arcjet.com/guards/google-adk/).
+For an example with Google ADK JS, see [`google-adk-agent`](https://github.com/arcjet/examples/tree/main/examples/google-adk-agent) (later follow-up; do not add it in this repo): inbound screening with `guard()` before `Runner.runAsync` (require an allow decision), `guardPlugin` first in `new Runner({ plugins })` (deny-dict skip, rate limit, fail-closed), and a caller-owned id on helper options (`guardPlugin({ sessionId })`; wins over durable `state`). ADK `Context` has no nested `context` field. `requireConfirmation` / `requestConfirmation` / `SecurityPlugin` CONFIRM is HITL, not a policy gate; `beforeToolCallback` is the deny point. Docs slug: [`/guards/google-adk/`](https://docs.arcjet.com/guards/google-adk/).
 
-For an example with Cloudflare Think, see [`cloudflare-think-agent`](https://github.com/arcjet/examples/tree/main/examples/cloudflare-think-agent) (later follow-up; do not add it in this repo): inbound screening with `guard()` before the turn (check `hasFailedOpen()`), `guardHooks` `beforeToolCall` (substitute-deny, block-deny, rate limit, fail-closed), and a caller-owned id on helper options (`guardHooks({ sessionId })`). `needsApproval` is HITL, not a policy gate; `beforeToolCall` is the deny point. Docs slug: [`/guards/cloudflare-think/`](https://docs.arcjet.com/guards/cloudflare-think/).
+For an example with Cloudflare Think, see [`cloudflare-think-agent`](https://github.com/arcjet/examples/tree/main/examples/cloudflare-think-agent) (later follow-up; do not add it in this repo): inbound screening with `guard()` before the turn (require an allow decision), `guardHooks` `beforeToolCall` (substitute-deny, block-deny, rate limit, fail-closed), and a caller-owned id on helper options (`guardHooks({ sessionId })`). `needsApproval` is HITL, not a policy gate; `beforeToolCall` is the deny point. Docs slug: [`/guards/cloudflare-think/`](https://docs.arcjet.com/guards/cloudflare-think/).
 
 For Claude Managed Agents, do not add a `claude-managed-agents` example in this repo (later in [`arcjet/examples`](https://github.com/arcjet/examples)): `guardEvents` before `sessions.events.send` / `initial_events`, `guardCustomTool` on `agent.custom_tool_use` (deny sends `user.custom_tool_result`; the tool does not run), and a caller-owned id via `claudeManagedAgentsContext`. This is not the Claude Agent SDK. Default `always_allow` cannot be gated. Docs slug: [`/guards/claude-managed-agents/`](https://docs.arcjet.com/guards/claude-managed-agents/) (shared JS+Python page). Do not touch [`/guards/claude-agent-sdk/`](https://docs.arcjet.com/guards/claude-agent-sdk/) or [`/guards/claude-agent-sdk-py/`](https://docs.arcjet.com/guards/claude-agent-sdk-py/).
 

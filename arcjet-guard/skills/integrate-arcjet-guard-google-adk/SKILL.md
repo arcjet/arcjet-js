@@ -64,7 +64,7 @@ value first, Guard never runs.
 There is no first-class inbound deny-dict channel, so there is no
 `guardInbound`. Put prompt-injection (and other inbound rules) in the
 application before `runner.runAsync()`. Call `guard()` directly.
-`guard()` fails open — callers must check `hasFailedOpen()`.
+`guard()` returns an error denial when a required check is incomplete.
 `onUserMessageCallback` replaces the user message; it is not this
 policy gate.
 
@@ -97,8 +97,7 @@ Ask only what you cannot infer from the code; suggest defaults.
    `onGuardError: "deny"`. Ask explicitly about inbound screening before
    `Runner.runAsync`: failing closed there means the run does not start
    for the duration of the outage, so `"allow"` is a routine and
-   legitimate choice at that one call site. `guard()` itself still
-   fails open — check `hasFailedOpen()`.
+   legitimate choice at that one call site.
 
 ## The six things readers get wrong
 
@@ -244,8 +243,7 @@ for await (const event of runner.runAsync({
 }
 ```
 
-There is no `guardInbound`. `guard()` fails open — always check
-`hasFailedOpen()`. The plugin does not implement inbound screening,
+There is no `guardInbound`. `guard()` returns an error denial when a required check is incomplete. The plugin does not implement inbound screening,
 so this call does not double-call Guard.
 
 ## Step 4: Correlation
@@ -295,3 +293,10 @@ JS SDK repo.
 Note: capture events are fire-and-forget and batched, so events can lag the
 decisions they accompany by a few seconds. A dropped event is diagnosed,
 never thrown.
+
+## Guard availability
+
+Only proceed on an allow decision from a direct `guard()` call. The SDK
+returns an error denial when a required check cannot run. A wrapper's explicit
+`onGuardError: "allow"` override applies to eligible availability failures.
+Service denials and known live-rule denials still block.

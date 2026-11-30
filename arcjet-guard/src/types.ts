@@ -491,10 +491,10 @@ export type RuleResultNotRun = {
 
 /**
  * Result for a rule that encountered an error during evaluation.
- * Errors are fail-open: conclusion is always `"ALLOW"`.
+ * A rule error carries an `"ALLOW"` placeholder on the individual result. Incomplete live checks deny at the decision level.
  */
 export type RuleResultError = {
-  /** Always `"ALLOW"` — errors are fail-open. */
+  /** Always `"ALLOW"` on the rule diagnostic. The overall decision can deny. */
   readonly conclusion: "ALLOW";
   /** The reason category — always `"ERROR"` for errored rules. */
   readonly reason: "ERROR";
@@ -686,6 +686,7 @@ export type InternalResult = RuleResult & {
 export type InternalDecision = Decision & {
   readonly [symbolArcjetInternal]: {
     readonly results: readonly InternalResult[];
+    readonly overridableUnavailable?: boolean;
   };
 };
 
@@ -2115,7 +2116,7 @@ export interface GuardOptions {
   /**
    * Maximum seconds to wait for the server response. Defaults to 2.
    *
-   * A deadline produces a fail-open decision, so lowering this trades rule
+   * A deadline produces a denial with reason ERROR, so lowering this trades rule
    * coverage for latency: content moderation and prompt injection are the
    * slowest rules and are the first to be dropped.
    */

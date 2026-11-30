@@ -8,7 +8,7 @@
  * @packageDocumentation
  */
 
-import { createFailOpenDecision } from "../../src/client.ts";
+import { createUnavailableDecision } from "../../src/client.ts";
 import { symbolArcjetDiagnostics, type ArcjetDiagnostic } from "../../src/diagnostics.ts";
 import type { ArcjetGuard } from "../../src/index.ts";
 import { symbolArcjetClient } from "../../src/symbol.ts";
@@ -35,7 +35,7 @@ export function recorder(): Recorder {
     flushes,
     guard(options: GuardOptions): Promise<Decision> {
       guards.push(options);
-      return Promise.resolve(createFailOpenDecision("stub"));
+      return Promise.resolve(createUnavailableDecision("stub"));
     },
     capture(options: CaptureOptions): void {
       captures.push(options);

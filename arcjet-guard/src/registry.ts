@@ -11,7 +11,7 @@
  * @packageDocumentation
  */
 
-import { createFailOpenDecision } from "./client.ts";
+import { createUnavailableDecision } from "./client.ts";
 import {
   symbolArcjetDiagnostics,
   type ArcjetDiagnostic,
@@ -104,7 +104,7 @@ export function registerArcjet(client: ArcjetGuard): void {
  * registration exists to avoid.
  *
  * The cost is that anything calling this clears the application's client, and
- * every free call after it fails open. Libraries should not call it — they take
+ * every free `guard()` call after it denies. Libraries should take
  * a client explicitly. That is a convention, not something enforced here.
  */
 export function unregisterArcjet(): void {
@@ -114,10 +114,7 @@ export function unregisterArcjet(): void {
 /**
  * Evaluate guard rules through the registered client.
  *
- * With nothing registered this returns a fail-open ALLOW carrying an error
- * result, so `decision.hasFailedOpen()` is true. It does not throw: these
- * functions behave exactly like the client methods they forward to, and the
- * never-throw contract holds.
+ * With nothing registered this returns a DENY carrying an error result.
  *
  * @example
  * ```ts
@@ -135,11 +132,8 @@ export function guard(options: GuardOptions): Promise<Decision> {
     return client.guard(options);
   }
 
-  // The decision is the report. It carries an error result, so
-  // `hasFailedOpen()` is true and a caller that inspects it sees that no policy
-  // ran — which is a better signal than a log line nobody configured.
   return Promise.resolve(
-    createFailOpenDecision("guard() was called with no registered Arcjet client"),
+    createUnavailableDecision("guard() was called with no registered Arcjet client"),
   );
 }
 

@@ -64,7 +64,8 @@
  * There is no first-class inbound channel, so there is no
  * `guardInbound`. Put prompt-injection (and other inbound rules) in
  * the application before `chat()`. Call `guard()` directly.
- * `guard()` fails open — callers must check `hasFailedOpen()`.
+ * `guard()` blocks incomplete live checks. Check
+ * `hasFailedOpen()` when supporting older Guard clients.
  * `contentGuardMiddleware` redacts the stream; it is not this policy
  * gate.
  *

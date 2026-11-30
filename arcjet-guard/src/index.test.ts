@@ -133,7 +133,7 @@ describe("re-exports", () => {
     const internals = [
       "registerArcjetForTesting",
       "registeredClient",
-      "createFailOpenDecision",
+      "createUnavailableDecision",
       "normalizeCaptureEvent",
       "symbolArcjetDiagnostics",
       "symbolArcjetClient",
