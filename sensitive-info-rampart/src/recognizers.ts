@@ -90,6 +90,63 @@ const IPV4 = /\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d
 const IPV6 =
   /(?<![:.\w])(?:(?:[A-Fa-f0-9]{1,4}:){7}[A-Fa-f0-9]{1,4}|(?:[A-Fa-f0-9]{1,4}:){1,7}:|(?:[A-Fa-f0-9]{1,4}:){1,6}:[A-Fa-f0-9]{1,4}|(?:[A-Fa-f0-9]{1,4}:){1,5}(?::[A-Fa-f0-9]{1,4}){1,2}|(?:[A-Fa-f0-9]{1,4}:){1,4}(?::[A-Fa-f0-9]{1,4}){1,3}|(?:[A-Fa-f0-9]{1,4}:){1,3}(?::[A-Fa-f0-9]{1,4}){1,4}|(?:[A-Fa-f0-9]{1,4}:){1,2}(?::[A-Fa-f0-9]{1,4}){1,5}|[A-Fa-f0-9]{1,4}:(?::[A-Fa-f0-9]{1,4}){1,6}|:(?::[A-Fa-f0-9]{1,4}){1,7})(?![:.\w])/g;
 const SSN = /\b\d{3}-\d{2}-\d{4}\b/g;
+const BANK_ACCOUNT = /\b(?:bank\s+account|account\s+number)\s*(?::|#|is)\s*(\d{6,17})\b/gi;
+const ROUTING_NUMBER = /\b(?:ABA\s+)?routing\s+(?:number|no\.?)\s*(?::|#|is)\s*(\d{9})\b/gi;
+const SECONDARY_ADDRESS =
+  /\b(?:apartment|apt\.?|suite|ste\.?|unit)\s*#?\s*[A-Za-z0-9-]*\d[A-Za-z0-9-]*\b/gi;
+const STATE_NAMES = new Set([
+  "alabama",
+  "alaska",
+  "arizona",
+  "arkansas",
+  "california",
+  "colorado",
+  "connecticut",
+  "delaware",
+  "florida",
+  "georgia",
+  "hawaii",
+  "idaho",
+  "illinois",
+  "indiana",
+  "iowa",
+  "kansas",
+  "kentucky",
+  "louisiana",
+  "maine",
+  "maryland",
+  "massachusetts",
+  "michigan",
+  "minnesota",
+  "mississippi",
+  "missouri",
+  "montana",
+  "nebraska",
+  "nevada",
+  "new hampshire",
+  "new jersey",
+  "new mexico",
+  "new york",
+  "north carolina",
+  "north dakota",
+  "ohio",
+  "oklahoma",
+  "oregon",
+  "pennsylvania",
+  "rhode island",
+  "south carolina",
+  "south dakota",
+  "tennessee",
+  "texas",
+  "utah",
+  "vermont",
+  "virginia",
+  "washington",
+  "west virginia",
+  "wisconsin",
+  "wyoming",
+]);
+const STATE = /\b(?:mailing|shipping|billing|home)?\s*state\s*:\s*([A-Za-z]+(?:\s+[A-Za-z]+)?)\b/gi;
 // Phone numbers: optional country/area code then 7+ digits with separators.
 const PHONE = /(?:\+?\d{1,3}[\s.-]?)?(?:\(\d{1,4}\)[\s.-]?)?\d{2,4}(?:[\s.-]?\d{2,4}){2,4}/g;
 // Candidate card numbers: 13–19 digits, optionally split by spaces or dashes.
@@ -117,6 +174,60 @@ export const ipAddressRecognizer: Recognizer = (value) => [
  * US Social Security Number recognizer (dashed form).
  */
 export const ssnRecognizer: Recognizer = (value) => matchAll(value, SSN, "SSN");
+
+function labelledValues(
+  value: string,
+  pattern: RegExp,
+  type: ArcjetSensitiveInfoType,
+  valid: (candidate: string) => boolean,
+): DetectedSpan[] {
+  const spans: DetectedSpan[] = [];
+  for (const match of value.matchAll(pattern)) {
+    const candidate = match[1];
+    if (candidate && match.index !== undefined && valid(candidate)) {
+      const start = match.index + match[0].lastIndexOf(candidate);
+      spans.push({ start, end: start + candidate.length, type });
+    }
+  }
+  return spans;
+}
+
+/** Contextual candidate: the label supplies the type, the shape supplies the span. */
+export const bankAccountRecognizer: Recognizer = (value) =>
+  labelledValues(value, BANK_ACCOUNT, "BANK_ACCOUNT", () => true);
+
+function abaChecksum(candidate: string): boolean {
+  if (/^0+$/.test(candidate)) return false;
+  const digit = (index: number) => candidate.charCodeAt(index) - 48;
+  return (
+    (3 * (digit(0) + digit(3) + digit(6)) +
+      7 * (digit(1) + digit(4) + digit(7)) +
+      digit(2) +
+      digit(5) +
+      digit(8)) %
+      10 ===
+    0
+  );
+}
+
+export const routingNumberRecognizer: Recognizer = (value) =>
+  labelledValues(value, ROUTING_NUMBER, "ROUTING_NUMBER", abaChecksum);
+
+export const secondaryAddressRecognizer: Recognizer = (value) =>
+  matchAll(value, SECONDARY_ADDRESS, "SECONDARY_ADDRESS");
+
+export const stateRecognizer: Recognizer = (value) => {
+  const spans: DetectedSpan[] = [];
+  for (const match of value.matchAll(STATE)) {
+    const candidate = match[1];
+    if (!candidate || match.index === undefined) continue;
+    const state = STATE_NAMES.has(candidate.toLowerCase()) ? candidate : candidate.split(/\s+/)[0];
+    if (!STATE_NAMES.has(state.toLowerCase())) continue;
+    const start = match.index + match[0].lastIndexOf(candidate);
+    spans.push({ start, end: start + state.length, type: "STATE" });
+  }
+  return spans;
+};
 
 /**
  * Phone number recognizer. Requires at least seven digits to reduce matches on
@@ -156,6 +267,10 @@ export const defaultRecognizers: ReadonlyArray<Recognizer> = [
   emailRecognizer,
   urlRecognizer,
   ipAddressRecognizer,
+  bankAccountRecognizer,
+  routingNumberRecognizer,
+  secondaryAddressRecognizer,
+  stateRecognizer,
 ];
 
 /**
