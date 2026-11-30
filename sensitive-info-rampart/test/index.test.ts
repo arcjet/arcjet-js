@@ -412,3 +412,20 @@ test("a failed card scan finds cards with the built-in recognizer instead", asyn
   const notDenied = await backend.detect(context, "nothing here", denyEntities(["EMAIL"]));
   assert.deepEqual(notDenied.denied, []);
 });
+
+test("a fallback card does not hide another finding", async function (t) {
+  t.mock.method(WebAssembly, "instantiate", () => Promise.reject(new Error("no wasm")));
+  const { context } = fakeContext();
+  // An 18-digit Luhn-valid number the recognizer reads as a card but card
+  // detection does not: the model's bank account inside it is still denied.
+  const value = "acct 400000000000000002";
+  const backend = rampart({
+    recognizers: [],
+    runModel: stubModel([{ start: 5, end: value.length, type: "BANK_ACCOUNT" }]),
+  });
+  const result = await backend.detect(context, value, denyEntities(["BANK_ACCOUNT"]));
+  assert.deepEqual(
+    result.denied.map((entity) => entity.identifiedType),
+    [{ tag: "custom", val: "BANK_ACCOUNT" }],
+  );
+});

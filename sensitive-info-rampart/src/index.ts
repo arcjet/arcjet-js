@@ -11,7 +11,7 @@ import type {
   SensitiveInfoBackendOptions,
 } from "arcjet";
 
-import { fromAnalyzeEntity, toAnalyzeEntity } from "./entities.js";
+import { fromAnalyzeEntity, rampartEntities, toAnalyzeEntity } from "./entities.js";
 import { createModelRunner } from "./model.js";
 import type { ModelOptions, ModelRunner } from "./model.js";
 import { creditCardRecognizer, defaultRecognizers, runRecognizers } from "./recognizers.js";
@@ -105,6 +105,9 @@ async function detectCardNumbers(
     .filter((entity) => entity.identifiedType.tag === "credit-card-number")
     .map((entity) => ({ start: entity.start, end: entity.end, type: "CREDIT_CARD_NUMBER" }));
 }
+
+/** Entity types Rampart and the SDK know. */
+const builtInTypes: ReadonlySet<string> = new Set(rampartEntities);
 
 /**
  * Merge spans from several sources, resolving overlaps.
@@ -271,7 +274,10 @@ export function rampart(options: RampartOptions = {}): SensitiveInfoBackend {
       // longer overlapping span would otherwise replace them, and a span that
       // lies within a card names the same digits, so it is dropped.
       // Recognizers take precedence over the model on overlapping text.
+      // A fallback card is added but suppresses nothing: the recognizer is
+      // weaker than card detection, so it must not erase another finding.
       const withinCard = (span: DetectedSpan) =>
+        typeof cardScan.error === "undefined" &&
         cardSpans.some((card) => card.start <= span.start && span.end <= card.end);
       const merged = [
         ...cardSpans,
@@ -308,7 +314,13 @@ export function rampart(options: RampartOptions = {}): SensitiveInfoBackend {
       const cardsDenied = denyListed
         ? listed.has("CREDIT_CARD_NUMBER")
         : !listed.has("CREDIT_CARD_NUMBER");
-      if (typeof cardScan.error !== "undefined" && denied.length === 0 && cardsDenied) {
+      // Only a denial of a built-in or listed type counts: another can be
+      // dropped downstream.
+      const enforced = denied.some((entity) => {
+        const type = fromAnalyzeEntity(entity.identifiedType);
+        return builtInTypes.has(type) || listed.has(type);
+      });
+      if (typeof cardScan.error !== "undefined" && !enforced && cardsDenied) {
         throw cardScan.error;
       }
 
