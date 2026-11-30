@@ -892,12 +892,18 @@ describe("ruleToProto", () => {
     if (proto.rule?.rule.case === "localSensitiveInfo") {
       assert.equal(proto.rule.rule.value.localResult.case, "resultError");
       if (proto.rule.rule.value.localResult.case === "resultError") {
-        assert.equal(proto.rule.rule.value.localResult.value.message, "sensitive info backend failed");
+        assert.equal(
+          proto.rule.rule.value.localResult.value.message,
+          "sensitive info backend failed",
+        );
         assert.equal(proto.rule.rule.value.localResult.value.code, "SENSITIVE_INFO_ERROR");
       }
       assert.ok(proto.rule.rule.value.resultDurationMs !== undefined);
       if (proto.rule.rule.value.localResult.case === "resultError") {
-        assert.equal(proto.rule.rule.value.localResult.value.message.includes("123-45-6789"), false);
+        assert.equal(
+          proto.rule.rule.value.localResult.value.message.includes("123-45-6789"),
+          false,
+        );
       }
     }
   });
