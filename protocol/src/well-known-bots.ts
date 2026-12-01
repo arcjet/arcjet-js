@@ -456,6 +456,8 @@ export type ArcjetWellKnownBot =
   | "K7COMPUTING_CRAWLER"
   | "KAGI_CRAWLER"
   | "KAGI_FETCHER"
+  | "KEENABLE_BOT"
+  | "KEENABLE_USER"
   | "KEMVI_CRAWLER"
   | "KERNEL_AGENT"
   | "KERNEL_SEARCH"
@@ -755,6 +757,8 @@ export type ArcjetWellKnownBot =
   | "SNAPCHAT_ADSBOT"
   | "SOCIALRANK_CRAWLER"
   | "SOFTBYTELABS_CRAWLER"
+  | "SOFYA_BOT"
+  | "SOFYA_USER"
   | "SOGOU_CRAWLER"
   | "SPECTATE_MONITOR"
   | "SPLITSIGNAL_BOT"
@@ -1064,6 +1068,8 @@ export const categories: Record<ArcjetBotCategory, readonly ArcjetWellKnownBot[]
     "INTEGRALADS_CRAWLER",
     "ISONAI_USER",
     "KAGI_FETCHER",
+    "KEENABLE_BOT",
+    "KEENABLE_USER",
     "KIMI_BOT",
     "KIMI_SEARCHBOT",
     "KIMI_USER",
@@ -1109,6 +1115,8 @@ export const categories: Record<ArcjetBotCategory, readonly ArcjetWellKnownBot[]
     "SENTIONE_CRAWLER",
     "SHAP_USER",
     "SHAPBOT",
+    "SOFYA_BOT",
+    "SOFYA_USER",
     "STORYGIZE_CRAWLER",
     "TAVILY_BOT",
     "TIKTOK_CRAWLER",
@@ -1144,6 +1152,7 @@ export const categories: Record<ArcjetBotCategory, readonly ArcjetWellKnownBot[]
     "GOOGLE_GEMINI_URL_CONTEXT",
     "ISONAI_USER",
     "KAGI_FETCHER",
+    "KEENABLE_USER",
     "KIMI_USER",
     "LINER_USER",
     "MANUS_BOT",
@@ -1159,6 +1168,7 @@ export const categories: Record<ArcjetBotCategory, readonly ArcjetWellKnownBot[]
     "QODER",
     "QWEN_CODE",
     "SHAP_USER",
+    "SOFYA_USER",
     "XAI_GROK_AGENT",
     "ZCODE",
   ]),
@@ -1608,6 +1618,7 @@ export const categories: Record<ArcjetBotCategory, readonly ArcjetWellKnownBot[]
     "JOBSWITHGPT_BOT",
     "KAGI_CRAWLER",
     "KAGI_FETCHER",
+    "KEENABLE_BOT",
     "KERNEL_SEARCH",
     "KIMI_SEARCHBOT",
     "LINER_BOT",
@@ -1628,6 +1639,7 @@ export const categories: Record<ArcjetBotCategory, readonly ArcjetWellKnownBot[]
     "PIPL_CRAWLER",
     "QWANT_CRAWLER",
     "SEEKPORT_CRAWLER",
+    "SOFYA_BOT",
     "STEPSTONE_CRAWLER",
     "STRACT_CRAWLER",
     "SWIFTBOT",
@@ -2089,7 +2101,7 @@ export const categories: Record<ArcjetBotCategory, readonly ArcjetWellKnownBot[]
 });
 
 /** The well-known-bots commit this file was generated from */
-export const catalogSha = "18631dcb0e344102f90fd9e8f24eec3a59746388";
+export const catalogSha = "81ca154406886f10c3b8bde2093f8ac6956676fd";
 
 /** Bots that sign requests with Web Bot Auth or Poppy, verified by Arcjet Cloud */
 export const signedBots: readonly ArcjetWellKnownBot[] = Object.freeze([
