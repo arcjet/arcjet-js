@@ -1,5 +1,47 @@
 # Changelog
 
+## [1.17.0](https://github.com/arcjet/arcjet-js/compare/v1.16.0...v1.17.0) (2026-12-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **guard:** fail closed when required live checks are incomplete ([#6384](https://github.com/arcjet/arcjet-js/issues/6384))
+* **deno:** deprecate @arcjet/deno ([#6378](https://github.com/arcjet/arcjet-js/issues/6378))
+
+### 🚀 New Features
+
+* **guard:** add @arcjet/guard/vercel-eve/v1 for Eve 1.x ([#6374](https://github.com/arcjet/arcjet-js/issues/6374)) ([0ecf23d](https://github.com/arcjet/arcjet-js/commit/0ecf23dd8a1586e5f9c80e7bcf7e1afe27c74ed3))
+* **guard:** return detected content moderation categories ([#6380](https://github.com/arcjet/arcjet-js/issues/6380)) ([9d0bbdb](https://github.com/arcjet/arcjet-js/commit/9d0bbdbff853a54228eb48e90fe416615a38d15b))
+* sync analyze 38753f0 and well-known-bots c413909 ([#6377](https://github.com/arcjet/arcjet-js/issues/6377)) ([752d954](https://github.com/arcjet/arcjet-js/commit/752d9540eaa5f5ab529ed8bab5e506468b983bef))
+* sync well-known-bots 18631dc ([#6383](https://github.com/arcjet/arcjet-js/issues/6383)) ([e68dc9c](https://github.com/arcjet/arcjet-js/commit/e68dc9cafca47cbd35cf62b446c8237f15859996))
+* sync well-known-bots 81ca154 and regenerate wasm ([#6388](https://github.com/arcjet/arcjet-js/issues/6388)) ([0d3bcf4](https://github.com/arcjet/arcjet-js/commit/0d3bcf4f948a13bbd37510842faaa79d1b36cd90))
+
+
+### 🪲 Bug Fixes
+
+* **guard:** fail closed when required live checks are incomplete ([#6384](https://github.com/arcjet/arcjet-js/issues/6384)) ([2d4478c](https://github.com/arcjet/arcjet-js/commit/2d4478cd3d425664adfe9d384a87be87a70f15f6))
+* improve sensitive information handling ([#6386](https://github.com/arcjet/arcjet-js/issues/6386)) ([0186e03](https://github.com/arcjet/arcjet-js/commit/0186e03ae02a5094c8bc37f8c7b7ac2b98b1d9ce))
+* **sensitive-info:** use the shared card detection and validate entity names ([#6382](https://github.com/arcjet/arcjet-js/issues/6382)) ([a5863f0](https://github.com/arcjet/arcjet-js/commit/a5863f030e3f3062eeccc178e6376e7b1de2377a))
+
+
+### 📝 Documentation
+
+* clarify redaction call pairing and IP helper API ([#6385](https://github.com/arcjet/arcjet-js/issues/6385)) ([c7b02c2](https://github.com/arcjet/arcjet-js/commit/c7b02c2734d4826246a4d477d0849b7492e14280))
+* **redact:** deprecate @arcjet/redact and @arcjet/redact-wasm ([#6379](https://github.com/arcjet/arcjet-js/issues/6379)) ([08c2640](https://github.com/arcjet/arcjet-js/commit/08c26405fa39b5a115fbe4b4016d394c1d95ca03))
+* **skills:** AI_AGENT guidance and honest Eve /v1 caveat ([#6376](https://github.com/arcjet/arcjet-js/issues/6376)) ([2edd27c](https://github.com/arcjet/arcjet-js/commit/2edd27ce38628918d2cc5663e3dbe852bb207884))
+* **skills:** moderation categories and Deno/redact deprecations ([#6381](https://github.com/arcjet/arcjet-js/issues/6381)) ([ed0151d](https://github.com/arcjet/arcjet-js/commit/ed0151d4cb27bec58d70877a0328a08ebc470a21))
+
+
+### 🧹 Miscellaneous Chores
+
+* **deno:** deprecate @arcjet/deno ([#6378](https://github.com/arcjet/arcjet-js/issues/6378)) ([aa3aa8f](https://github.com/arcjet/arcjet-js/commit/aa3aa8ffa1c31c3a7711479d4d74a88bf9f813b1))
+* release 1.17.0 instead of 2.0.0 ([#6387](https://github.com/arcjet/arcjet-js/issues/6387)) ([f895e26](https://github.com/arcjet/arcjet-js/commit/f895e2650439652796fdbb9299ad98fb1eab30da))
+
+
+### 🔨 Build System
+
+* **deps-dev:** bump websocket-driver from 0.7.5 to 0.8.2 ([#6390](https://github.com/arcjet/arcjet-js/issues/6390)) ([1f49ad0](https://github.com/arcjet/arcjet-js/commit/1f49ad0af6bee09a8bab6f6939a98321da8cd080))
+
 ## [1.16.0](https://github.com/arcjet/arcjet-js/compare/v1.15.0...v1.16.0) (2026-11-16)
 
 

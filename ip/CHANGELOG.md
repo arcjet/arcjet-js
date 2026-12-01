@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.17.0](https://github.com/arcjet/arcjet-js/compare/v1.16.0...@arcjet/ip-v1.17.0) (2026-12-01)
+
+
+### 📝 Documentation
+
+* clarify redaction call pairing and IP helper API ([#6385](https://github.com/arcjet/arcjet-js/issues/6385)) ([c7b02c2](https://github.com/arcjet/arcjet-js/commit/c7b02c2734d4826246a4d477d0849b7492e14280))
+
+
+### 🧹 Miscellaneous Chores
+
+* release 1.17.0 instead of 2.0.0 ([#6387](https://github.com/arcjet/arcjet-js/issues/6387)) ([f895e26](https://github.com/arcjet/arcjet-js/commit/f895e2650439652796fdbb9299ad98fb1eab30da))
+
 ## [1.16.0](https://github.com/arcjet/arcjet-js/compare/v1.15.0...@arcjet/ip-v1.16.0) (2026-11-16)
 
 
