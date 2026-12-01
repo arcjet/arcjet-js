@@ -1,5 +1,42 @@
 # Changelog
 
+## [1.17.0](https://github.com/arcjet/arcjet-js/compare/v1.16.0...@arcjet/guard-v1.17.0) (2026-12-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **guard:** fail closed when required live checks are incomplete ([#6384](https://github.com/arcjet/arcjet-js/issues/6384))
+
+### 🚀 New Features
+
+* **guard:** add @arcjet/guard/vercel-eve/v1 for Eve 1.x ([#6374](https://github.com/arcjet/arcjet-js/issues/6374)) ([0ecf23d](https://github.com/arcjet/arcjet-js/commit/0ecf23dd8a1586e5f9c80e7bcf7e1afe27c74ed3))
+* **guard:** return detected content moderation categories ([#6380](https://github.com/arcjet/arcjet-js/issues/6380)) ([9d0bbdb](https://github.com/arcjet/arcjet-js/commit/9d0bbdbff853a54228eb48e90fe416615a38d15b))
+
+
+### 🪲 Bug Fixes
+
+* **guard:** fail closed when required live checks are incomplete ([#6384](https://github.com/arcjet/arcjet-js/issues/6384)) ([2d4478c](https://github.com/arcjet/arcjet-js/commit/2d4478cd3d425664adfe9d384a87be87a70f15f6))
+* **sensitive-info:** use the shared card detection and validate entity names ([#6382](https://github.com/arcjet/arcjet-js/issues/6382)) ([a5863f0](https://github.com/arcjet/arcjet-js/commit/a5863f030e3f3062eeccc178e6376e7b1de2377a))
+
+
+### 📝 Documentation
+
+* **skills:** AI_AGENT guidance and honest Eve /v1 caveat ([#6376](https://github.com/arcjet/arcjet-js/issues/6376)) ([2edd27c](https://github.com/arcjet/arcjet-js/commit/2edd27ce38628918d2cc5663e3dbe852bb207884))
+
+
+### 🧹 Miscellaneous Chores
+
+* release 1.17.0 instead of 2.0.0 ([#6387](https://github.com/arcjet/arcjet-js/issues/6387)) ([f895e26](https://github.com/arcjet/arcjet-js/commit/f895e2650439652796fdbb9299ad98fb1eab30da))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @arcjet/analyze bumped from 1.16.0 to 1.17.0
+    * @arcjet/logger bumped from 1.16.0 to 1.17.0
+    * @arcjet/transport bumped from 1.16.0 to 1.17.0
+
 ## [1.16.0](https://github.com/arcjet/arcjet-js/compare/v1.15.0...@arcjet/guard-v1.16.0) (2026-11-16)
 
 

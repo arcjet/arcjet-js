@@ -1,5 +1,29 @@
 # Changelog
 
+## [1.17.0](https://github.com/arcjet/arcjet-js/compare/v1.16.0...@arcjet/sensitive-info-rampart-v1.17.0) (2026-12-01)
+
+
+### 🪲 Bug Fixes
+
+* improve sensitive information handling ([#6386](https://github.com/arcjet/arcjet-js/issues/6386)) ([0186e03](https://github.com/arcjet/arcjet-js/commit/0186e03ae02a5094c8bc37f8c7b7ac2b98b1d9ce))
+* **sensitive-info:** use the shared card detection and validate entity names ([#6382](https://github.com/arcjet/arcjet-js/issues/6382)) ([a5863f0](https://github.com/arcjet/arcjet-js/commit/a5863f030e3f3062eeccc178e6376e7b1de2377a))
+
+
+### 🧹 Miscellaneous Chores
+
+* release 1.17.0 instead of 2.0.0 ([#6387](https://github.com/arcjet/arcjet-js/issues/6387)) ([f895e26](https://github.com/arcjet/arcjet-js/commit/f895e2650439652796fdbb9299ad98fb1eab30da))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @arcjet/analyze bumped from 1.16.0 to 1.17.0
+    * arcjet bumped from 1.16.0 to 1.17.0
+  * peerDependencies
+    * @arcjet/analyze bumped from 1.16.0 to 1.17.0
+    * arcjet bumped from 1.16.0 to 1.17.0
+
 ## [1.16.0](https://github.com/arcjet/arcjet-js/compare/v1.15.0...@arcjet/sensitive-info-rampart-v1.16.0) (2026-11-16)
 
 

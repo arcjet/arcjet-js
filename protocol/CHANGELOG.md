@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.17.0](https://github.com/arcjet/arcjet-js/compare/v1.16.0...@arcjet/protocol-v1.17.0) (2026-12-01)
+
+
+### 🚀 New Features
+
+* sync analyze 38753f0 and well-known-bots c413909 ([#6377](https://github.com/arcjet/arcjet-js/issues/6377)) ([752d954](https://github.com/arcjet/arcjet-js/commit/752d9540eaa5f5ab529ed8bab5e506468b983bef))
+* sync well-known-bots 18631dc ([#6383](https://github.com/arcjet/arcjet-js/issues/6383)) ([e68dc9c](https://github.com/arcjet/arcjet-js/commit/e68dc9cafca47cbd35cf62b446c8237f15859996))
+* sync well-known-bots 81ca154 and regenerate wasm ([#6388](https://github.com/arcjet/arcjet-js/issues/6388)) ([0d3bcf4](https://github.com/arcjet/arcjet-js/commit/0d3bcf4f948a13bbd37510842faaa79d1b36cd90))
+
+
+### 🧹 Miscellaneous Chores
+
+* release 1.17.0 instead of 2.0.0 ([#6387](https://github.com/arcjet/arcjet-js/issues/6387)) ([f895e26](https://github.com/arcjet/arcjet-js/commit/f895e2650439652796fdbb9299ad98fb1eab30da))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @arcjet/cache bumped from 1.16.0 to 1.17.0
+
 ## [1.16.0](https://github.com/arcjet/arcjet-js/compare/v1.15.0...@arcjet/protocol-v1.16.0) (2026-11-16)
 
 

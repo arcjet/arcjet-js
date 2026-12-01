@@ -1,5 +1,30 @@
 # Changelog
 
+## [1.17.0](https://github.com/arcjet/arcjet-js/compare/v1.16.0...@arcjet/redact-v1.17.0) (2026-12-01)
+
+
+### 🪲 Bug Fixes
+
+* **sensitive-info:** use the shared card detection and validate entity names ([#6382](https://github.com/arcjet/arcjet-js/issues/6382)) ([a5863f0](https://github.com/arcjet/arcjet-js/commit/a5863f030e3f3062eeccc178e6376e7b1de2377a))
+
+
+### 📝 Documentation
+
+* clarify redaction call pairing and IP helper API ([#6385](https://github.com/arcjet/arcjet-js/issues/6385)) ([c7b02c2](https://github.com/arcjet/arcjet-js/commit/c7b02c2734d4826246a4d477d0849b7492e14280))
+* **redact:** deprecate @arcjet/redact and @arcjet/redact-wasm ([#6379](https://github.com/arcjet/arcjet-js/issues/6379)) ([08c2640](https://github.com/arcjet/arcjet-js/commit/08c26405fa39b5a115fbe4b4016d394c1d95ca03))
+
+
+### 🧹 Miscellaneous Chores
+
+* release 1.17.0 instead of 2.0.0 ([#6387](https://github.com/arcjet/arcjet-js/issues/6387)) ([f895e26](https://github.com/arcjet/arcjet-js/commit/f895e2650439652796fdbb9299ad98fb1eab30da))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @arcjet/redact-wasm bumped from 1.16.0 to 1.17.0
+
 ## [1.16.0](https://github.com/arcjet/arcjet-js/compare/v1.15.0...@arcjet/redact-v1.16.0) (2026-11-16)
 
 
