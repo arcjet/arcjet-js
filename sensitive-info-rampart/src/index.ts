@@ -44,9 +44,9 @@ export interface RampartOptions extends ModelOptions {
    * Deterministic recognizers to run alongside the model (default:
    * {@linkcode defaultRecognizers}).
    *
-   * These handle structured, validatable types — email addresses, URLs, IP
-   * addresses, and SSNs — which are more reliable with patterns than with the
-   * model. They are also the supported extension point for custom detection
+   * These handle structured and context-labelled candidates, including email,
+   * URL, IP, SSN, bank account, ABA routing number, unit and US state fields.
+   * They are also the supported extension point for custom detection
    * with this backend: add a recognizer to detect additional spans.
    *
    * Card numbers are always detected by Arcjet's own card detection in
@@ -221,6 +221,10 @@ function mergeSpans(groups: ReadonlyArray<ReadonlyArray<DetectedSpan>>): Detecte
  * - `"URL"`
  * - `"IP_ADDRESS"`
  * - `"SSN"`
+ * - `"BANK_ACCOUNT"` when labelled as an account number
+ * - `"ROUTING_NUMBER"` when labelled and ABA checksum-valid
+ * - `"SECONDARY_ADDRESS"` for a numbered unit designator
+ * - `"STATE"` when named in a state field
  *
  * Detected by Arcjet's card detection in `@arcjet/analyze`, the same as the
  * default backend; card labels from recognizers and the model are ignored

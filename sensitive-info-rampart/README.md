@@ -92,9 +92,11 @@ The model detects: `GIVEN_NAME`, `SURNAME`, `EMAIL`, `PHONE_NUMBER`, `URL`,
 `DRIVERS_LICENSE`, `BUILDING_NUMBER`, `STREET_NAME`, `SECONDARY_ADDRESS`,
 `CITY`, `STATE`, and `ZIP_CODE`.
 
-Deterministic recognizers additionally detect the structured, validatable types
-`EMAIL`, `URL`, `IP_ADDRESS`, and `SSN`, mirroring Rampart's deterministic
-redaction layer. Phone numbers are left to the model because their digit shape
+Deterministic recognizers additionally detect `EMAIL`, `URL`, `IP_ADDRESS`, and
+`SSN`. Labelled candidates cover 6–17 digit bank accounts, checksum-valid
+ABA routing numbers, numbered apartment or suite units, and named US states
+in a state field. These candidates retain the exact value span; an ABA checksum
+does not prove that a number was issued. Phone numbers are left to the model because their digit shape
 overlaps with financial and government identifiers. On overlapping text the
 recognizer result wins over the model.
 
