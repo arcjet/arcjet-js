@@ -16,29 +16,16 @@
     "typecheck": "turbo run typecheck"
   },
   "devDependencies": {
-    "oxfmt": "0.78.0",
+    "oxfmt": "0.80.0",
     "oxlint": "1.88.0",
     "oxlint-tsgolint": "7.0.2004",
-    "turbo": "2.11.10"
+    "turbo": "2.11.13"
   },
   "overrides": {
-    "@nosecone/sveltekit": {
-      "@sveltejs/kit": {
-        "cookie": "^1.1.1"
-      }
-    },
     "@strands-agents/sdk": {
       "@anthropic-ai/sdk": "1.1.0"
     },
-    "eve": {
-      "undici@^8.0.0": "^8.11.2"
-    },
-    "gaxios@6.7.1": {
-      "uuid": "11.1.1"
-    },
-    "gcp-metadata@8.1.4": {
-      "gaxios": "7.1.4"
-    },
+    "cross-spawn": "^7.1.2",
     "miniflare": {
       "sharp": ">=0.35.5",
       "undici": ">=7.29.1"

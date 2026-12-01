@@ -71,8 +71,8 @@
     "arcjet": "1.16.0"
   },
   "devDependencies": {
-    "@nuxt/kit": "4.6.4",
-    "@nuxt/schema": "4.6.4",
+    "@nuxt/kit": "4.7.0",
+    "@nuxt/schema": "4.7.0",
     "tsdown": "0.23.7",
     "typescript": "7.0.2"
   },
