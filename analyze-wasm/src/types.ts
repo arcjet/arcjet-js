@@ -29,9 +29,6 @@ export type BotResult = GeneratedBotResult;
  *
  * Generated from the WebAssembly component.
  *
- * This signature corresponds to similar functions from `@arcjet/redact-wasm`
- * and `@arcjet/redact`.
- *
  * @param tokens
  *   Tokens to detect in.
  * @returns

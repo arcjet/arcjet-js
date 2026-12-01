@@ -2735,10 +2735,8 @@ export function slidingWindow<const Characteristics extends readonly string[] = 
 /**
  * Turn a protocol entity name into a `SensitiveInfoEntity`.
  *
- * See also `userEntitiesToWasm` in `redact/index.ts`.
- *
- * Note that the protocol uses `SCREAM_CASE` whereas `redact`
- * uses `kebab-case`.
+ * Note that the protocol uses `SCREAM_CASE` whereas the Wasm
+ * interface uses `kebab-case`.
  *
  * @param entity
  *   Entity name.
@@ -2772,10 +2770,8 @@ function protocolSensitiveInfoEntitiesToAnalyze(entity: unknown): SensitiveInfoE
 /**
  * Turn a `SensitiveInfoEntity` object into a protocol name.
  *
- * See also `wasmEntitiesToString` in `redact/index.ts`.
- *
- * Note that the protocol uses `SCREAM_CASE` whereas `redact`
- * uses `kebab-case`.
+ * Note that the protocol uses `SCREAM_CASE` whereas the Wasm
+ * interface uses `kebab-case`.
  *
  * @param entity
  *   Entity object.

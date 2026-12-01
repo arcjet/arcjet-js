@@ -13,7 +13,7 @@ Use a framework adapter when the code has an HTTP request object (Next.js
 | Next.js | `@arcjet/next` |
 | Node.js (`http`, Express) | `@arcjet/node` |
 | Bun | `@arcjet/bun` |
-| Deno | `@arcjet/node` (preferred; `@arcjet/deno` is deprecated) |
+| Deno | `@arcjet/node` (via `node:http`) |
 | Fastify | `@arcjet/fastify` |
 | NestJS | `@arcjet/nest` |
 | Nuxt | `@arcjet/nuxt` |
@@ -75,10 +75,10 @@ Install the adapter with the project's package manager. Do not hand-edit
 - **NestJS** — `ArcjetModule.forRoot()` plus `@InjectArcjet()`.
 - **Bun** — wrap the fetch handler with `aj.handler()` so Arcjet can see the
   socket for client IP. Still call `protect()` inside.
-- **Deno** — `@arcjet/deno` is deprecated. Use `@arcjet/node` with a
-  `node:http` server (Deno's Node.js compatibility layer). Do not start new
-  Deno apps on `@arcjet/deno`. `@arcjet/redact` / `@arcjet/redact-wasm` are
-  also deprecated – do not add them.
+- **Deno** — use `@arcjet/node` with a `node:http` server (Deno's Node.js
+  compatibility layer). `@arcjet/deno` has been removed; 1.17.0 was its last
+  release. `@arcjet/redact` / `@arcjet/redact-wasm` were removed in the same
+  change – do not add any of the three.
 - **Hono on Node** — type the app with `HttpBindings` from
   `@hono/node-server` and pass `c.env.incoming` to `protect()`. Hono on Bun
   passes `c.req.raw`.
