@@ -4,16 +4,46 @@
   "release-type": "node",
   "changelog-path": "CHANGELOG.md",
   "changelog-sections": [
-    { "type": "feat", "section": "🚀 New Features" },
-    { "type": "fix", "section": "🪲 Bug Fixes" },
-    { "type": "perf", "section": "🏎️ Performance Improvements" },
-    { "type": "revert", "section": "↩️ Reverts" },
-    { "type": "docs", "section": "📝 Documentation" },
-    { "type": "chore", "section": "🧹 Miscellaneous Chores" },
-    { "type": "refactor", "section": "⌨️ Code Refactoring" },
-    { "type": "test", "section": "📚 Tests" },
-    { "type": "build", "section": "🔨 Build System" },
-    { "type": "ci", "section": "✅ Continuous Integration" }
+    {
+      "type": "feat",
+      "section": "\ud83d\ude80 New Features"
+    },
+    {
+      "type": "fix",
+      "section": "\ud83e\udeb2 Bug Fixes"
+    },
+    {
+      "type": "perf",
+      "section": "\ud83c\udfce\ufe0f Performance Improvements"
+    },
+    {
+      "type": "revert",
+      "section": "\u21a9\ufe0f Reverts"
+    },
+    {
+      "type": "docs",
+      "section": "\ud83d\udcdd Documentation"
+    },
+    {
+      "type": "chore",
+      "section": "\ud83e\uddf9 Miscellaneous Chores"
+    },
+    {
+      "type": "refactor",
+      "section": "\u2328\ufe0f Code Refactoring"
+    },
+    {
+      "type": "test",
+      "section": "\ud83d\udcda Tests"
+    },
+    {
+      "type": "build",
+      "section": "\ud83d\udd28 Build System"
+    },
+    {
+      "type": "ci",
+      "section": "\u2705 Continuous Integration"
+    }
   ],
   "group-pull-request-title-pattern": "chore: Release ${version}",
   "pull-request-header": "Automatically generated with [Release Please](https://github.com/googleapis/release-please).",
@@ -50,17 +80,6 @@
     },
     "arcjet-bun": {
       "component": "@arcjet/bun",
-      "skip-github-release": true,
-      "extra-files": [
-        {
-          "type": "generic",
-          "path": "src/index.ts",
-          "glob": false
-        }
-      ]
-    },
-    "arcjet-deno": {
-      "component": "@arcjet/deno",
       "skip-github-release": true,
       "extra-files": [
         {
@@ -319,14 +338,6 @@
       "component": "@arcjet/protocol",
       "skip-github-release": true
     },
-    "redact-wasm": {
-      "component": "@arcjet/redact-wasm",
-      "skip-github-release": true
-    },
-    "redact": {
-      "component": "@arcjet/redact",
-      "skip-github-release": true
-    },
     "runtime": {
       "component": "@arcjet/runtime",
       "skip-github-release": true
@@ -378,7 +389,6 @@
         "@arcjet/bun",
         "@arcjet/cache",
         "@arcjet/decorate",
-        "@arcjet/deno",
         "@arcjet/duration",
         "@arcjet/env",
         "@arcjet/fastify",
@@ -393,8 +403,6 @@
         "@arcjet/nuxt",
         "@arcjet/protocol",
         "@arcjet/react-router",
-        "@arcjet/redact-wasm",
-        "@arcjet/redact",
         "@arcjet/remix",
         "@arcjet/runtime",
         "@arcjet/skills",

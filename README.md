@@ -1035,8 +1035,6 @@ find a specific one through the categories and descriptions below.
 
 - [`@arcjet/astro`](./arcjet-astro/README.md): SDK for Astro.
 - [`@arcjet/bun`](./arcjet-bun/README.md): SDK for Bun.
-- [`@arcjet/deno`](./arcjet-deno/README.md): SDK for Deno. Deprecated: use
-  `@arcjet/node` with a `node:http` server.
 - [`@arcjet/fastify`](./arcjet-fastify/README.md): SDK for Fastify.
 - [`@arcjet/guard`](./arcjet-guard/README.md): Guards SDK for AI agent tool calls and background tasks.
 - [`@arcjet/nest`](./arcjet-nest/README.md): SDK for NestJS.
@@ -1075,8 +1073,6 @@ See [the docs][nosecone-docs] for details.
 - [`@arcjet/logger`](./logger/README.md): Lightweight logger which mirrors the
   Pino structured logger interface.
 - [`@arcjet/protocol`](./protocol/README.md): JS interface into the protocol.
-- [`@arcjet/redact`](./redact/README.md): **Deprecated, no longer maintained.**
-  Redact & unredact sensitive info from strings.
 - [`@arcjet/runtime`](./runtime/README.md): Runtime detection.
 - [`@arcjet/sprintf`](./sprintf/README.md): Platform-independent replacement
   for `util.format`.

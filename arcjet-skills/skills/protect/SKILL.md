@@ -12,6 +12,7 @@ sources:
   # Reviewed 2026-11-19: docs/protect.md adds CATEGORY:AI_AGENT + isAiAgent.
   # Reviewed 2026-11-23: docs/protect.md deprecates @arcjet/deno (use @arcjet/node) and notes @arcjet/redact deprecated.
   # Reviewed 2026-11-23: docs/protect.md protect() table puts Deno on req (node:http), not request.
+  # Reviewed 2026-12-01: docs/protect.md drops @arcjet/deno and @arcjet/redact, now removed.
   - docs/protect.md
 ---
 
@@ -75,7 +76,7 @@ Astro is an integration (`arcjet:client`), not a shared file; add a
 per-route rule with `aj.withRule()` on `arcjet:client`. Nuxt is a
 module (`#arcjet`). NestJS is `ArcjetModule` + `@InjectArcjet()`. Bun wraps
 fetch with `aj.handler()` for IP detection, then still call `protect()`.
-Deno: `@arcjet/deno` is deprecated – use `@arcjet/node` with `node:http`.
+Deno: use `@arcjet/node` with `node:http`; `@arcjet/deno` was removed.
 Hono on Node passes `c.env.incoming`.
 
 ## Handler

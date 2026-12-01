@@ -199,7 +199,6 @@ jobs:
             --workspace @arcjet/env \
             --workspace @arcjet/headers \
             --workspace @arcjet/ip \
-            --workspace @arcjet/redact-wasm \
             --workspace @arcjet/runtime \
             --workspace @arcjet/skills \
             --workspace @arcjet/sprintf \
@@ -211,7 +210,6 @@ jobs:
           npm publish --tag "$DIST_TAG" \
             --workspace @arcjet/logger \
             --workspace @arcjet/protocol \
-            --workspace @arcjet/redact \
             --workspace @nosecone/next \
             --workspace @nosecone/sveltekit
 
@@ -230,7 +228,6 @@ jobs:
           npm publish --tag "$DIST_TAG" \
             --workspace @arcjet/astro \
             --workspace @arcjet/bun \
-            --workspace @arcjet/deno \
             --workspace @arcjet/fastify \
             --workspace @arcjet/nest \
             --workspace @arcjet/next \
