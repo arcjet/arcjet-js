@@ -41,10 +41,10 @@ export type Registration = {
  * symbols on it are only guaranteed within a single build.
  *
  * So the check is exact string equality, not a range. A copy that finds a
- * registration it did not write treats it as absent and fails open, which is the
+ * registration it did not write treats it as absent and blocks Guard calls, which is the
  * same degradation as nothing being registered at all. The cost is that two
  * versions in one process do not share a client — each keeps whatever it
- * registered, and the one that lost the race fails open rather than calling into
+ * registered, and the one that lost the race reports unavailable Guard instead of calling into
  * a shape it cannot verify.
  *
  * @internal

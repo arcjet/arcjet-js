@@ -78,7 +78,7 @@ const MAX_REPORTED_KEYS = 10;
  *
  * What it protects against is the one immutable limit: a request over 1 MiB is
  * rejected outright, before any per-key validation runs. A rejected request means
- * no decision, which means a fail open — so without this ceiling, oversized
+ * no decision, which denies Guard — so without this ceiling, oversized
  * attacker-derived metadata could change the security outcome, contrary to the
  * guarantee that metadata never affects a decision. Counted as UTF-8 bytes of
  * keys plus JSON-encoded values before compression, so the estimate is

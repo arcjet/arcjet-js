@@ -13,7 +13,7 @@
  * @packageDocumentation
  */
 
-import { normalizeCaptureEvent, createFailOpenDecision } from "../client.ts";
+import { normalizeCaptureEvent, createUnavailableDecision } from "../client.ts";
 import { symbolArcjetDiagnostics, type DiagnosticHandler } from "../diagnostics.ts";
 import type { ArcjetGuard } from "../index.ts";
 import { unregisterArcjet } from "../registry.ts";
@@ -134,13 +134,9 @@ export function registerTestClient(): ArcjetTestClient {
 
     guard(options: GuardOptions): Promise<Decision> {
       guards.push(options);
-      // A fail-open ALLOW rather than a plain one, because no rule was
-      // evaluated and a plain ALLOW would claim otherwise. Note this means
-      // `hasFailedOpen()` is true, and helpers that fail closed on a
-      // failed-open decision — `guardTool`, `guardAction` — will DENY against
-      // this client.
+      // No rules ran on the recording client. Return an error denial.
       return Promise.resolve(
-        createFailOpenDecision("guard() was called on the Arcjet test client; no rules ran"),
+        createUnavailableDecision("guard() was called on the Arcjet test client; no rules ran"),
       );
     },
 

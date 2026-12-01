@@ -35,8 +35,8 @@
  *   console.log(decision.reason); // "RATE_LIMIT", "PROMPT_INJECTION", etc.
  * }
  *
- * // Check for errors (fail-open — errors don't cause denials)
- * if (decision.hasError()) {
+ * // Inspect diagnostics from Guard. Incomplete live checks deny with reason ERROR.
+ * if (decision.errorResults().length > 0) {
  *   console.warn("At least one rule errored");
  * }
  *
@@ -200,8 +200,8 @@ import { createTransport } from "./transport-bun.ts";
  *   console.log(decision.reason); // "RATE_LIMIT", "PROMPT_INJECTION", etc.
  * }
  *
- * // Check for errors (fail-open — errors don't cause denials)
- * if (decision.hasError()) {
+ * // Inspect diagnostics from Guard. Incomplete live checks deny with reason ERROR.
+ * if (decision.errorResults().length > 0) {
  *   console.warn("At least one rule errored");
  * }
  *

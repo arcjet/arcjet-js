@@ -16,6 +16,7 @@ import {
 } from "@arcjet/analyze";
 import { create } from "@bufbuild/protobuf";
 
+import { labelRejectedByService } from "./agents/label.ts";
 import { type ArcjetMetadata, type LocalWarning, encodeMetadata } from "./metadata.ts";
 import {
   type Billing as ProtoBilling,
@@ -45,6 +46,7 @@ import {
   GuardPolicyStatus,
   GuardReason,
   GuardRuleMode,
+  GuardRuleType,
   GuardRuleExecution,
   GuardStringMatchOperator,
 } from "./proto/proto/decide/v2/decide_pb.js";
@@ -1016,6 +1018,7 @@ export function decisionFromProto(
   response: ProtoGuardResponse,
   _rules: readonly RuleWithInput[],
   localWarnings: readonly Warning[] = [],
+  submissions?: readonly GuardRuleSubmission[],
 ): Decision {
   // Top-level diagnostics are decision-level warnings; present whether or not a
   // decision came back. The server persists `local_warnings` but never echoes
@@ -1023,7 +1026,12 @@ export function decisionFromProto(
   // never silent.
   const warnings = [...warningsFromProto(response.errors), ...localWarnings];
   const proto = response.decision;
-  if (!proto) {
+  if (
+    !proto ||
+    (submissions &&
+      (!proto.id ||
+        (proto.conclusion !== GuardConclusion.ALLOW && proto.conclusion !== GuardConclusion.DENY)))
+  ) {
     // No usable decision — synthesize a fail-open ALLOW carrying an error
     // result so `hasFailedOpen()` / `errorResults()` see the failure.
     const errorResult: InternalResult = {
@@ -1036,14 +1044,25 @@ export function decisionFromProto(
       [symbolArcjetInternal]: { configId: "", inputId: "" },
     };
     const results = [errorResult];
-    const d: InternalDecision = {
-      conclusion: "ALLOW" as const,
+    const base = {
       id: "",
       results,
-      ...decisionMembers("ALLOW", results, warnings),
-      [symbolArcjetInternal]: { results },
+      [symbolArcjetInternal]: {
+        results,
+        overridableUnavailable:
+          submissions !== undefined &&
+          proto?.conclusion !== GuardConclusion.DENY &&
+          !hasLocalLiveDenial(submissions),
+      },
     };
-    return d;
+    return submissions
+      ? {
+          ...base,
+          conclusion: "DENY",
+          reason: "ERROR",
+          ...decisionMembers("DENY", results, warnings),
+        }
+      : { ...base, conclusion: "ALLOW", ...decisionMembers("ALLOW", results, warnings) };
   }
 
   const internalResults: InternalResult[] = [];
@@ -1065,18 +1084,45 @@ export function decisionFromProto(
   const policyResults = proto.policyRuleResults.map(policyResultFromProto);
 
   const conclusion = conclusionFromProto(proto.conclusion);
-  const reason = reasonFromProto(proto.reason);
+  const incompleteSubmission =
+    submissions !== undefined &&
+    conclusion === "ALLOW" &&
+    requiredSubmissionIncomplete(submissions, proto.ruleResults);
+  if (incompleteSubmission) {
+    policyErrors.push({
+      conclusion: "ALLOW",
+      reason: "ERROR",
+      type: "RULE_ERROR",
+      warnings: [],
+      code: "REQUIRED_RULE_INCOMPLETE",
+      message: "A required Guard rule could not be evaluated",
+    });
+  }
+  const incomplete =
+    submissions !== undefined &&
+    conclusion === "ALLOW" &&
+    (policyErrors.length > 0 ||
+      proto.policyEvaluation?.refreshRequired === true ||
+      labelRejectedByService({ warnings }));
 
-  if (conclusion === "DENY") {
+  if (conclusion === "DENY" || incomplete) {
     const d: InternalDecision = {
       conclusion: "DENY" as const,
-      reason,
+      reason: incomplete ? "ERROR" : reasonFromProto(proto.reason),
       id: proto.id,
       results,
       ...(policyEvaluation !== undefined && { policyEvaluation }),
       policyResults,
       ...decisionMembers("DENY", results, warnings, policyErrors),
-      [symbolArcjetInternal]: { results: internalResults },
+      [symbolArcjetInternal]: {
+        results: internalResults,
+        overridableUnavailable:
+          incomplete &&
+          submissions !== undefined &&
+          !hasLocalLiveDenial(submissions) &&
+          !internalResults.some((result) => result.conclusion === "DENY") &&
+          !policyResults.some((rule) => rule.result.conclusion === "DENY"),
+      },
     };
     return d;
   }
@@ -1088,9 +1134,85 @@ export function decisionFromProto(
     ...(policyEvaluation !== undefined && { policyEvaluation }),
     policyResults,
     ...decisionMembers("ALLOW", results, warnings, policyErrors),
+    ...(submissions !== undefined && { hasFailedOpen: () => false }),
     [symbolArcjetInternal]: { results: internalResults },
   };
   return d;
+}
+
+export function hasLocalLiveDenial(submissions: readonly GuardRuleSubmission[]): boolean {
+  return submissions.some(({ mode, rule }) => {
+    if (mode === GuardRuleMode.DRY_RUN) return false;
+    const input = rule?.rule;
+    if (input?.case !== "localCustom" && input?.case !== "localSensitiveInfo") return false;
+    const result = input.value.localResult;
+    return result.case === "resultComputed" && result.value.conclusion === GuardConclusion.DENY;
+  });
+}
+
+const resultTypes = {
+  tokenBucket: GuardRuleType.TOKEN_BUCKET,
+  fixedWindow: GuardRuleType.FIXED_WINDOW,
+  slidingWindow: GuardRuleType.SLIDING_WINDOW,
+  promptInjection: GuardRuleType.PROMPT_INJECTION,
+  moderateContent: GuardRuleType.MODERATE_CONTENT,
+  localSensitiveInfo: GuardRuleType.LOCAL_SENSITIVE_INFO,
+  localCustom: GuardRuleType.LOCAL_CUSTOM,
+};
+
+function submissionResultKey(configId: string, inputId: string, kind?: string): string {
+  return JSON.stringify([configId, inputId, kind]);
+}
+
+function requiredSubmissionIncomplete(
+  submissions: readonly GuardRuleSubmission[],
+  results: readonly ProtoGuardRuleResult[],
+): boolean {
+  const dryRun = new Set(
+    submissions
+      .filter((s) => s.mode === GuardRuleMode.DRY_RUN)
+      .map((s) => submissionResultKey(s.configId, s.inputId)),
+  );
+  // Multiple identical submissions still require one completed result apiece.
+  const complete = new Map<string, number>();
+  const denied = new Set<string>();
+  for (const { configId, inputId, result, type, mode } of results) {
+    if (result.case === "error" && !dryRun.has(submissionResultKey(configId, inputId))) return true;
+    if (
+      result.case === undefined ||
+      result.case === "error" ||
+      result.case === "notRun" ||
+      type !== resultTypes[result.case] ||
+      (mode !== GuardRuleMode.LIVE && mode !== GuardRuleMode.UNSPECIFIED)
+    ) {
+      continue;
+    }
+    const key = submissionResultKey(configId, inputId, result.case);
+    if (result.value.conclusion === GuardConclusion.DENY) denied.add(key);
+    if (result.value.conclusion === GuardConclusion.ALLOW) {
+      complete.set(key, (complete.get(key) ?? 0) + 1);
+    }
+  }
+  return submissions.some(({ configId, inputId, mode, rule }) => {
+    if (mode === GuardRuleMode.DRY_RUN) return false;
+    if (rule?.rule.case === "localCustom" || rule?.rule.case === "localSensitiveInfo") {
+      const local = rule.rule.value.localResult;
+      if (local.case !== "resultComputed" || local.value.conclusion !== GuardConclusion.ALLOW) {
+        return true;
+      }
+    }
+    const kind = rule?.rule.case;
+    if (kind === undefined) return true;
+    const id = submissionResultKey(
+      configId,
+      inputId,
+      kind === "detectPromptInjection" ? "promptInjection" : kind,
+    );
+    const remaining = complete.get(id) ?? 0;
+    if (remaining === 0 || denied.has(id)) return true;
+    complete.set(id, remaining - 1);
+    return false;
+  });
 }
 
 function policyErrorsFromProto(evaluation: GuardPolicyEvaluation | undefined): RuleResultError[] {

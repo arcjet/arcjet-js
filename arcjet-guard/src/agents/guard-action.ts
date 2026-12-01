@@ -136,10 +136,10 @@ export interface GuardActionPolicy {
   /** Metadata merged over the context's. */
   metadata?: ArcjetMetadata;
   /**
-   * How to respond when guard evaluation is unavailable (the default is
-   * `"deny"`). With `"allow"`, the wrapped action executes on any guard
-   * error or failed-open decision, and a warning is emitted. With `"deny"`,
-   * `ArcjetGuardUnavailableError` is thrown instead.
+   * The default, `"deny"`, blocks when required Guard evaluation is incomplete.
+   * `"allow"` permits eligible availability failures, including a required local
+   * rule throwing or failing to run. Service denials, known live-rule denials,
+   * and rejected credentials always block.
    */
   onGuardError?: OnGuardError;
 }
@@ -149,21 +149,18 @@ export interface GuardActionPolicy {
  * `ArcjetGuardUnavailableError` when guard is unavailable (depending on
  * `policy.onGuardError`).
  *
- * Always runs `guard()`, submitting `policy.rules` or none; on DENY it throws
- * `ArcjetDeniedError` without running `fn`. On ALLOW — which is what submitting
- * no rules returns — `fn` runs and the outcome is captured. With the default
- * `onGuardError: "deny"`, guard API errors and failed-open decisions throw
- * `ArcjetGuardUnavailableError` without running `fn`. With `onGuardError:
- * "allow"`, both signals fail open: `fn` still runs, with a warning gated on
- * `ARCJET_LOG_LEVEL`.
+ * Evaluates Guard before running the callback. An explicit `onGuardError:
+ * "allow"` permits eligible availability failures, including a required local
+ * rule that throws. Known live-rule denials and service denials block the
+ * callback. The outcome is captured when the callback runs.
  *
  * @param client - Guard client from `launchArcjet()`
  * @param ctx - Security context with correlation ID and metadata
  * @param policy - Execution policy: `action` (required), `rules`, `metadata`, `onGuardError`
- * @param fn - Async function to execute on ALLOW; never called on DENY or (by default) when unavailable
+ * @param fn - Async callback to run when the checkpoint permits it
  * @returns The return value of `fn` on success
  * @throws {ArcjetDeniedError} When guard denies the action
- * @throws {ArcjetGuardUnavailableError} When guard is unavailable and `onGuardError: "deny"` (the default)
+ * @throws {ArcjetGuardUnavailableError} When required evaluation is unavailable and the policy blocks it
  * @throws Any error thrown by `fn`
  *
  * @example

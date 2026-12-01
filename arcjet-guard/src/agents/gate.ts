@@ -7,6 +7,7 @@ import type {
   RuleWithInput,
 } from "../types.ts";
 import { warnDegraded } from "./actor-inputs.ts";
+import { classifyDecisionForAdapter } from "./availability.ts";
 import { captureEvent, shouldWarn } from "./capture.ts";
 import type { ArcjetAgentClient } from "./capture.ts";
 import { labelRejectedByService } from "./label.ts";
@@ -113,6 +114,7 @@ export async function runGate<T>(
       ...(actor !== undefined && { actor }),
       ...(inputs !== undefined && { inputs }),
     });
+    decision = classifyDecisionForAdapter(decision);
   } catch (error) {
     // Signal (a): the guard call itself threw. Rare — the client converts
     // transport failures into decisions rather than throwing.

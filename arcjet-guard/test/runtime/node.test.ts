@@ -227,7 +227,7 @@ describe("Package boundary: the exports map is the public API", () => {
 
   test("internal modules are unreachable through the package boundary", async () => {
     // The seams the registry and test client share with the client — the
-    // fail-open decision, capture normalization, the diagnostics symbol — are
+    // error decision, capture normalization, the diagnostics symbol — are
     // `@internal`. `stripInternal` is not enabled, so the tag alone documents
     // rather than enforces; encapsulation is what actually holds, and this is
     // the check that proves it against the built package.

@@ -17,6 +17,7 @@ import { create } from "@bufbuild/protobuf";
 import type { Transport } from "@connectrpc/connect";
 import { createRouterTransport, ConnectError, Code } from "@connectrpc/connect";
 
+import { runGuarded } from "./agents/guarded.ts";
 import { launchArcjetWithTransport } from "./index.ts";
 import type { ArcjetGuard } from "./index.ts";
 import { policyInput } from "./policy-input.ts";
@@ -59,8 +60,8 @@ import type { SensitiveInfoBackend } from "./types.ts";
 function mockTransport(
   handler: (
     req: import("./proto/proto/decide/v2/decide_pb.js").GuardRequest,
-    context: { requestHeader: Headers; timeoutMs: () => number | undefined },
-  ) => import("./proto/proto/decide/v2/decide_pb.js").GuardResponse,
+    context: { requestHeader: Headers; timeoutMs: () => number | undefined; signal: AbortSignal },
+  ) => GuardResponse | Promise<GuardResponse>,
 ): Transport {
   return createRouterTransport(({ service }) => {
     service(DecideService, {
@@ -107,6 +108,47 @@ function guardWithMock(handler: Parameters<typeof mockTransport>[0]): ArcjetGuar
     transport,
   });
 }
+
+test("requires an explicit verdict of the submitted live rule's type", async () => {
+  const rule = tokenBucket({ bucket: "proof", refillRate: 1, intervalSeconds: 60, maxTokens: 10 });
+  for (const fault of ["none", "verdict", "type", "payload", "mode", "conflict"] as const) {
+    const client = guardWithMock((req) => {
+      const response = tokenBucketAllowResponse(req);
+      const proof = response.decision!.ruleResults[0];
+      if (fault === "verdict" && proof.result.case === "tokenBucket") {
+        proof.result.value.conclusion = GuardConclusion.UNSPECIFIED;
+      }
+      if (fault === "type") proof.type = GuardRuleType.FIXED_WINDOW;
+      if (fault === "payload")
+        proof.result = {
+          case: "fixedWindow",
+          value: create(ResultFixedWindowSchema, { conclusion: GuardConclusion.ALLOW }),
+        };
+      if (fault === "mode") proof.mode = GuardRuleMode.DRY_RUN;
+      if (fault === "conflict") {
+        response.decision!.ruleResults.push(
+          create(GuardRuleResultSchema, {
+            configId: proof.configId,
+            inputId: proof.inputId,
+            type: GuardRuleType.TOKEN_BUCKET,
+            result: {
+              case: "tokenBucket",
+              value: create(ResultTokenBucketSchema, { conclusion: GuardConclusion.DENY }),
+            },
+          }),
+        );
+      }
+      return response;
+    });
+    const decision = await client.guard({ label: "proof.check", rules: [rule({ key: "user" })] });
+    assert.equal(decision.conclusion, fault === "none" ? "ALLOW" : "DENY", fault);
+    assert.equal(
+      decision.errorResults().some((r) => r.code === "REQUIRED_RULE_INCOMPLETE"),
+      fault !== "none",
+      fault,
+    );
+  }
+});
 
 function stringifyBigInt(_key: string, value: unknown): unknown {
   return typeof value === "bigint" ? value.toString() : value;
@@ -1376,7 +1418,7 @@ describe("In-memory server: custom rule", () => {
     assert.equal(decision.conclusion, "ALLOW");
   });
 
-  test("evaluate throws — resultError sent, server decides", async () => {
+  test("a failed local evaluation denies even when the server returns ALLOW", async () => {
     const rule = defineCustomRule({
       evaluate: () => {
         throw new Error("eval crashed");
@@ -1421,7 +1463,7 @@ describe("In-memory server: custom rule", () => {
       rules: [input],
     });
 
-    assert.equal(decision.conclusion, "ALLOW");
+    assert.equal(decision.conclusion, "DENY");
   });
 });
 describe("In-memory server: multi-rule", () => {
@@ -1833,7 +1875,7 @@ describe("In-memory server: request metadata", () => {
       metadata: { bad: undefined },
     });
 
-    assert.equal(decision.conclusion, "ALLOW");
+    assert.equal(decision.conclusion, "DENY");
     assert.equal(decision.errorResults().length, 1);
     assert.deepEqual(
       decision.warnings.map((warning) => warning.code),
@@ -1987,7 +2029,7 @@ describe("In-memory server: error handling", () => {
     assert.equal(decision.hasError(), true, "hasError() unions warnings, so it stays true");
   });
 
-  test("server error returns fail-open ALLOW with error result", async () => {
+  test("server error denies and preserves the transport error", async () => {
     const rule = tokenBucket({
       bucket: "test",
       refillRate: 10,
@@ -2001,14 +2043,12 @@ describe("In-memory server: error handling", () => {
     });
 
     const decision = await arcjet.guard({ label: "test", rules: [input] });
-    assert.equal(decision.conclusion, "ALLOW");
+    assert.equal(decision.conclusion, "DENY");
     // oxlint-disable-next-line typescript/no-deprecated -- back-compat coverage of the deprecated hasError()
     assert.equal(decision.hasError(), true);
     assert.equal(decision.results.length, 1);
     assert.equal(decision.results[0]?.type, "RULE_ERROR");
-    // A transport failure is a decision-level error: ALLOW only because the
-    // request could not be processed.
-    assert.equal(decision.hasFailedOpen(), true);
+    assert.equal(decision.hasFailedOpen(), false);
     assert.equal(decision.errorResults().length, 1);
     assert.equal(decision.errorResults()[0].code, "TRANSPORT_ERROR");
     assert.equal(decision.warnings.length, 0);
@@ -2017,7 +2057,7 @@ describe("In-memory server: error handling", () => {
     }
   });
 
-  test("server returns error result — fail-open", async () => {
+  test("a failed live rule denies even when the server returns ALLOW", async () => {
     const rule = tokenBucket({
       bucket: "test",
       refillRate: 10,
@@ -2056,10 +2096,26 @@ describe("In-memory server: error handling", () => {
       rules: [input],
     });
 
-    assert.equal(decision.conclusion, "ALLOW");
+    assert.equal(decision.conclusion, "DENY");
     // oxlint-disable-next-line typescript/no-deprecated -- back-compat coverage of the deprecated hasError()
     assert.equal(decision.hasError(), true);
     assert.equal(decision.results[0].type, "RULE_ERROR");
+  });
+
+  test("a missing required result blocks the action while a missing dry-run result does not", async () => {
+    const config = { bucket: "test", refillRate: 10, intervalSeconds: 60, maxTokens: 100 };
+    const live = tokenBucket(config)({ key: "user" });
+    const observe = tokenBucket({ ...config, mode: "DRY_RUN" })({ key: "user" });
+    const arcjet = guardWithMock(() =>
+      create(GuardResponseSchema, {
+        decision: create(GuardDecisionSchema, {
+          id: "gdec_test",
+          conclusion: GuardConclusion.ALLOW,
+        }),
+      }),
+    );
+    assert.equal((await arcjet.guard({ label: "test", rules: [live] })).conclusion, "DENY");
+    assert.equal((await arcjet.guard({ label: "test", rules: [observe] })).conclusion, "ALLOW");
   });
 });
 describe("In-memory server: stateful mock", () => {
@@ -2253,6 +2309,95 @@ describe("Request deadline", () => {
     maxTokens: 100,
   });
 
+  test("a deadline denies by default and the adapter honors explicit fail-open", async () => {
+    const arcjet = guardWithMock(async (_req, context) => {
+      await new Promise<void>((resolve) => {
+        context.signal.addEventListener(
+          "abort",
+          () => {
+            resolve();
+          },
+          { once: true },
+        );
+      });
+      context.signal.throwIfAborted();
+      return create(GuardResponseSchema);
+    });
+    const decision = await arcjet.guard({
+      label: "tools.execute",
+      rules: [rule({ key: "user" })],
+      timeoutSeconds: 0.025,
+    });
+    assert.equal(decision.conclusion, "DENY");
+    assert.equal(decision.reason, "ERROR");
+    assert.equal(decision.errorResults()[0]?.code, "TRANSPORT_ERROR");
+    for (const [code, onGuardError, expected] of [
+      [Code.DeadlineExceeded, "deny", "unavailable"],
+      [Code.DeadlineExceeded, "allow", "executed"],
+      [Code.Unauthenticated, "allow", "denied"],
+    ] as const) {
+      const unavailable = guardWithMock(() => {
+        throw new ConnectError("Guard call failed", code);
+      });
+      const result = await runGuarded(unavailable, {
+        action: "tools.execute",
+        rules: [rule({ key: "user" })],
+        correlationId: undefined,
+        metadata: {},
+        onGuardError,
+        onDeny: () => "denied",
+        onUnavailable: () => "unavailable",
+        execute: () => Promise.resolve("executed"),
+      });
+      assert.equal(result, expected);
+    }
+  });
+
+  test("an outage override cannot bypass a known live local denial", async () => {
+    const arcjet = guardWithMock(() => {
+      throw new ConnectError("unavailable", Code.Unavailable);
+    });
+    const localRule = defineCustomRule({ evaluate: () => ({ conclusion: "DENY" }) })({ data: {} });
+    assert.equal(
+      await runGuarded(arcjet, {
+        action: "tools.execute",
+        rules: [localRule({ data: {} })],
+        correlationId: undefined,
+        metadata: {},
+        onGuardError: "allow",
+        onDeny: () => "blocked",
+        onUnavailable: () => "blocked",
+        execute: () => Promise.reject(new Error("a known denial was ignored")),
+      }),
+      "blocked",
+    );
+  });
+
+  test("an outage override cannot bypass a Guard service denial with reason ERROR", async () => {
+    const arcjet = guardWithMock(() =>
+      create(GuardResponseSchema, {
+        decision: create(GuardDecisionSchema, {
+          id: "gdec_policy_unavailable",
+          conclusion: GuardConclusion.DENY,
+          reason: GuardReason.ERROR,
+        }),
+      }),
+    );
+    assert.equal(
+      await runGuarded(arcjet, {
+        action: "tools.execute",
+        rules: [rule({ key: "user" })],
+        correlationId: undefined,
+        metadata: {},
+        onGuardError: "allow",
+        onDeny: () => "blocked",
+        onUnavailable: () => "blocked",
+        execute: () => Promise.reject(new Error("a service denial was ignored")),
+      }),
+      "blocked",
+    );
+  });
+
   test("defaults to 2s when timeoutSeconds is unset", async () => {
     let remainingMs: number | undefined;
     const arcjet = guardWithMock((req, context) => {
@@ -2399,9 +2544,11 @@ describe("sensitive-info backend `maxInputChars`", () => {
         assert.equal(body.value.localResult.value.conclusion, GuardConclusion.DENY);
       }
     }
-    // One warning per oversized call, never the text.
-    assert.equal(warn.mock.callCount(), 2);
-    assert.match(String(warn.mock.calls[0]?.arguments[0]), /exceeds the backend limit of 10/);
+    // One size warning per oversized call, never the text.
+    const sizeWarnings = warn.mock.calls.filter((call) =>
+      String(call.arguments[0]).includes("exceeds the backend limit of 10"),
+    );
+    assert.equal(sizeWarnings.length, 2);
     assert.equal(JSON.stringify(warn.mock.calls).includes(secret), false);
   });
 
