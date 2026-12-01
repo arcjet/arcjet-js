@@ -91,7 +91,10 @@ test("MemoryCache", async (t) => {
       );
     });
 
-    await t.test("should support `namespace` as an empty string", async () => {
+    await t.test("should support `namespace` as an empty string", async (t) => {
+      // Freeze `Date` so the TTL cannot straddle a second boundary.
+      t.mock.timers.enable({ apis: ["Date"] });
+
       const cache = new MemoryCache();
 
       cache.set("", "key", "value", 10);
@@ -110,7 +113,10 @@ test("MemoryCache", async (t) => {
       );
     });
 
-    await t.test("should support `key` as an empty string", async () => {
+    await t.test("should support `key` as an empty string", async (t) => {
+      // Freeze `Date` so the TTL cannot straddle a second boundary.
+      t.mock.timers.enable({ apis: ["Date"] });
+
       const cache = new MemoryCache();
 
       cache.set("namespace", "", "value", 10);
@@ -130,7 +136,10 @@ test("MemoryCache", async (t) => {
       assert.deepEqual(await cache.get("namespace", "other-key"), [undefined, 0]);
     });
 
-    await t.test("should resolve a value for a value that’s existing and alive", async () => {
+    await t.test("should resolve a value for a value that’s existing and alive", async (t) => {
+      // Freeze `Date` so the TTL cannot straddle a second boundary.
+      t.mock.timers.enable({ apis: ["Date"] });
+
       const cache = new MemoryCache();
 
       cache.set("namespace", "key", "value", 10);
