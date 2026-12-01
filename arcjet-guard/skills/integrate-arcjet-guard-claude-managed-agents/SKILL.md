@@ -49,7 +49,7 @@ is the client; customer-side Guard is on custom tools and MCP servers
 policy gate — do not add a confirmation helper as the happy path.
 Same trap as Cloudflare Think `needsApproval`.
 
-`protect()` stays fail-open. These helpers are fail-closed.
+These helpers block unavailable checks by default. An explicit `onGuardError: "allow"` permits eligible availability failures. Service denials and completed live-rule denials still block.
 
 Docs:
 [https://docs.arcjet.com/guards/claude-managed-agents/](https://docs.arcjet.com/guards/claude-managed-agents/)

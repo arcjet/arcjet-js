@@ -190,7 +190,7 @@ tool's own behavior. Always add the denial
 line to the system prompt (shown above).
 
 **The compiler will NOT catch a missing `toolsContext`.** The injected
-context type includes `undefined` (so uncorrelated calls still run, fail-open),
+context type includes `undefined` (so calls without a correlation ID can still be evaluated),
 which makes the `toolsContext` option optional at the type level. Forget it and
 guard checks run uncorrelated: the first uncorrelated call always warns, but
 further ones are silent unless `ARCJET_LOG_LEVEL` is set — so run once with

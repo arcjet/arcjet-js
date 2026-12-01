@@ -50,8 +50,7 @@ redeploy — load `@arcjet/skills#cli` or `@arcjet/skills#mcp`.
 Do not:
 
 - Fail open on AI or PII routes. Deny (503) when a prompt-injection or
-  sensitive-info decision errored, and gate moderation on
-  `DENY || hasFailedOpen()`.
+  sensitive-info HTTP decision errored. For Guard moderation, require `ALLOW`; also reject legacy failed-open results when supporting older SDKs.
 - Send more than 128 KiB to prompt injection or moderation (denied in LIVE).
   Moderation evaluates only the first 60 KB.
 - Expect on-device sensitive-info rules to find PHI types.

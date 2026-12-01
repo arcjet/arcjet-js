@@ -8,15 +8,13 @@ only. For HTTP routes, see `docs/protect.md`.
 Use `@arcjet/guard` when there is no HTTP request object: agent tool calls,
 MCP server handlers, queue workers, and background jobs.
 
-The word "server" on MCP is misleading. MCP tools are invoked over stdio or
-SSE and do not receive an HTTP request.
+Apply Guard at each tool invocation regardless of the MCP transport. Use HTTP protection on the Streamable HTTP route when it needs network-level protection.
 
 Coding-agent hooks (Claude Code, Copilot, Codex, Cursor, Muse Code) are not
 `@arcjet/guard`. Publish a coding-agent policy from a Console starter
 (**Execute on**: Tool call, Prompt, or Model switch) and install the hooks
 from the vendor's page under https://docs.arcjet.com/coding-agents. Don't add
-a `matcher`, `label`, or `?surface=`. Claude Code and Copilot HTTP hooks fail
-open on any non-2xx, including `401`.
+a `matcher`, `label`, or `?surface=`. Claude Code and Copilot HTTP hooks generally fail open on timeout, network errors, or non-2xx responses. Claude Code blocks a model switch if its `PreModelSwitch` hook times out. See the [hook behavior reference](https://docs.arcjet.com/coding-agents/hooks/).
 
 ## Client
 
@@ -28,8 +26,7 @@ export const arcjet = launchArcjet({ key: process.env.ARCJET_KEY! });
 
 Create the client once at module scope. Prefer passing the client explicitly.
 `registerArcjet` enables free `guard()` / `capture()` / `flush()` when you
-cannot thread a client. Free `guard()` fail-opens if nothing is registered —
-check `hasFailedOpen()` and do not treat that ALLOW as a pass.
+cannot thread a client. In 1.17.0+, free `guard()` returns `DENY` with reason `ERROR` if no client is registered.
 
 Declare rules at module scope so `.deniedResult(decision)` and
 `.errorResult(decision)` have a stable reference.
@@ -43,8 +40,7 @@ Hardcode labels as slugs: ASCII letters of either case, digits, `-`, `.`, and
 `_` (`tools.get-weather`). Start and end with a letter or digit; max 256 bytes.
 Labels match case-sensitively.
 Prefer dash/dot in new labels. Do not interpolate user input. Check a label
-you build yourself with `validateGuardLabel` — a slug the service will not
-match reads as `ALLOW` with `hasFailedOpen()` false.
+you build yourself with `validateGuardLabel`. A valid label without a published policy can return `ALLOW` with policy status `NOT_CONFIGURED`.
 
 ```ts
 async function getWeather(userId: string) {
@@ -54,7 +50,11 @@ async function getWeather(userId: string) {
     metadata: { user: { id: userId } },
   });
 
-  if (decision.conclusion === "DENY") {
+  if (decision.conclusion !== "ALLOW" || decision.hasFailedOpen()) {
+    if (decision.reason === "ERROR" || decision.hasFailedOpen()) {
+      console.warn("Guard check unavailable", decision.errorResults().map((result) => result.code));
+      return { error: "unavailable" };
+    }
     const rateLimited = toolCallLimit.deniedResult(decision);
     if (rateLimited) {
       throw new Error(`rate limited – retry after unix ${rateLimited.resetAtUnixSeconds}`);
@@ -79,15 +79,11 @@ Every rate-limit rule needs a `key` and a `bucket`. Use a user or session id
 when you have one; otherwise a stable identifier you control (`"default"`,
 deployment name). Do not pass an empty string.
 
-A denial by one rule still spends the others' budget in the same `guard()`
+A denial by one rule can still spend the others' budget in the same `guard()`
 call. Split rules across two calls if a PII false positive must not drain a
 rate-limit bucket.
 
-`guard()` never throws for runtime degradation. `hasFailedOpen()` is true
-when ALLOW means a rule or the decision could not be processed — that is
-the fail-closed gate. `warnings` are request-validation diagnostics; they
-never change the conclusion. Prefer `hasFailedOpen()` over deprecated
-`hasError()`.
+In 1.17.0+, `guard()` returns `DENY` with reason `ERROR` if a required live check cannot complete. Guard can still evaluate independent checks. Completed live-rule denials remain binding. Use `decision.errorResults()` to diagnose failures, and handle rejection from a caller-supplied abort signal at the call site. Reject a legacy failed-open allow with `hasFailedOpen()` when supporting older SDKs or custom clients. Log warnings separately.
 
 Pass `correlationId` to join a guard decision with a request or agent
 trace. It is a dedicated field, not metadata.
@@ -104,15 +100,13 @@ needs a filesystem; on Cloudflare Workers or other edge runtimes, pass
 `detectedCategories` (`SEXUALLY_EXPLICIT`, `MISCONDUCT`, `HATE_SPEECH`,
 `INSULTS`, plus any future string), and optional `billing` (`text_units`).
 Scores and thresholds are never returned. Decide on `detected`; the list can
-be empty even when `detected` is true. Absent from published `@arcjet/guard`
-1.16.0 – check installed types (`main` #6380).
+be empty even when `detected` is true. The field is available in `@arcjet/guard` 1.17.0+.
 
 Rampart denies input longer than `maxInputChars` (default `100_000`)
 without scanning it: the rule returns DENY with no detected entities, and a
 `LOCAL` policy input is denied the same way. For longer text or PHI, send a
 `SERVER` input to the server-side detector (~100 KB per value; at most two
-values over 2 KB per call; pass `timeoutSeconds` above `3` and deny on
-`hasFailedOpen()`).
+values over 2 KB per call). Allow enough time for the scan. If the action relies on this policy, require `decision.policyEvaluation?.status === "APPLIED"` as well as `ALLOW`.
 
 ## Framework wrappers
 
@@ -141,8 +135,7 @@ Unversioned aliases do not resolve. Load the matching
 `@arcjet/guard#integrate-arcjet-guard-*` skill for the integration you are
 implementing. Those skills ship in the `@arcjet/guard` package.
 
-Framework wrappers fail closed by default when Guard is unavailable. Core
-`guard()` fails open — check `hasFailedOpen()`.
+Wrappers block unavailable checks by default. Use `onGuardError: "allow"` per operation to proceed after eligible availability failures. Service denials and completed live-rule denials still block.
 
 JS LangChain `createAgent` is `@arcjet/guard/langchain/v1`, not LangGraph.
 JS Google ADK is `guardPlugin` on the Runner — there is no `guardTool`.
@@ -164,17 +157,14 @@ treated as failed: Guard still runs without that value, a
 remote DENY stands, then `onGuardError` (`"deny"` by default) decides.
 
 A required policy input that is missing or has the wrong kind is `AJP1003`
-(actor `AJP1002`): wrappers deny, core `guard()` returns ALLOW with
-`hasFailedOpen()`. An input the policy does not declare is dropped with
+(actor `AJP1002`) and leaves policy evaluation `INCOMPLETE`. A required live check that cannot run produces an error denial. An input the policy does not declare is dropped with
 warning `AJ1060`. Copy **Generate the SDK call** from the Console policy so
 names match.
 
 Limits per call: 50 rules (`AJ1003`), 64 inputs, ~100 KB per server string,
 256 items per list. Prompt injection and moderation deny text over 128 KiB;
 moderation evaluates the first 60 KB (`AJ1142`). Empty text is allowed
-unscreened (`AJ1062`). Gate moderation and prompt injection on
-`DENY || hasFailedOpen()`. Warnings reach only the SDK, never the Console —
-log `decision.warnings`.
+unscreened (`AJ1062`). Validate that there is text to scan if the action requires it. Before using the text, require `ALLOW` and reject legacy failed-open allows. Log `decision.warnings` in the application.
 
 Every adapter uses one `ArcjetDenialResult` payload
 (`{ arcjetDenied: true, reason, message, retryable }`). Delivery is

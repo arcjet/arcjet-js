@@ -10,6 +10,7 @@ metadata:
   library_version: "1.17.0" # x-release-please-version
 sources:
   # Reviewed 2026-11-05: docs/guard.md adds the claude-managed-agents/v1 row; this skill has no per-SDK import table.
+  # Synced with arcjet/skills#77 for required checks and availability handling.
   # Reviewed 2026-11-19: docs/guard.md scopes vercel-eve/v1 to ≥1.17.0 with a ≤1.16.0 export check; this skill has no per-SDK import table.
   # Reviewed 2026-11-19: docs/choose-protections.md / protect.md add CATEGORY:AI_AGENT; this skill is unaffected.
   # Reviewed 2026-11-23: docs/guard.md adds moderateContent detectedCategories.
@@ -31,8 +32,7 @@ Coding-agent hooks (Claude Code, Copilot, Codex, Cursor, Muse Code) are not
 this package. Publish a coding-agent policy from a Console starter
 (**Execute on**: Tool call, Prompt, or Model switch) and install the hooks
 from the vendor's page under https://docs.arcjet.com/coding-agents. Don't add
-a `matcher`, `label`, or `?surface=`. Claude Code and Copilot HTTP hooks fail
-open on any non-2xx, including `401`.
+a `matcher`, `label`, or `?surface=`. Claude Code and Copilot HTTP hooks generally fail open on timeout, network errors, or non-2xx responses. Claude Code blocks a model switch if its `PreModelSwitch` hook times out. See the [hook behavior reference](https://docs.arcjet.com/coding-agents/hooks/).
 
 ## Client
 
@@ -63,23 +63,22 @@ async function getWeather(userId: string) {
     metadata: { user: { id: userId } },
   });
 
-  if (decision.conclusion === "DENY") {
+  if (decision.conclusion !== "ALLOW" || decision.hasFailedOpen()) {
+    if (decision.reason === "ERROR" || decision.hasFailedOpen()) {
+      console.warn("Guard check unavailable", decision.errorResults().map((result) => result.code));
+      return { error: "unavailable" };
+    }
     const rateLimited = toolCallLimit.deniedResult(decision);
     if (rateLimited) {
       return { error: `rate limited, retry after ${rateLimited.resetAtUnixSeconds}` };
     }
     return { error: decision.reason };
   }
-  if (decision.hasFailedOpen()) {
-    // ALLOW only because a rule could not run — deny for content scans
-    return { error: "unavailable" };
-  }
   // ... run the tool
 }
 ```
 
-Core `guard()` fails open — check `hasFailedOpen()`. `warnings` never change
-the conclusion. Rate-limit rules need `key` and `bucket`. Nested `metadata`
+In 1.17.0+, an incomplete required live check returns `DENY` with reason `ERROR`. Proceed only on `ALLOW`. The example also rejects legacy failed-open allows from older SDKs and custom clients. Read `errorResults()` for failures and log warnings separately. Rate-limit rules need `key` and `bucket`. Nested `metadata`
 is Console-only; no secrets or PII. `decision.reason` is a flat string on
 DENY and `undefined` on ALLOW.
 
@@ -90,21 +89,22 @@ inherit the client's `sensitiveInfoBackend`, so share one instance. On
 Cloudflare Workers or edge runtimes, pass `rampart()` a `classify` function.
 `moderateContent()` is Guard-only. Result includes `detectedCategories`
 (`SEXUALLY_EXPLICIT`, `MISCONDUCT`, `HATE_SPEECH`, `INSULTS`); decide on
-`detected`. Absent from published 1.16.0 – check installed types.
+`detected`. The field is available in 1.17.0+.
 
 Rampart denies input longer than `maxInputChars` (default `100_000`)
 without scanning it: the rule returns DENY with no detected entities, and a
 `LOCAL` policy input is denied the same way. For longer text or PHI, send a
 `SERVER` input to the server-side detector (~100 KB per value; at most two
-values over 2 KB per call; pass `timeoutSeconds` above `3` and deny on
-`hasFailedOpen()`).
+values over 2 KB per call). Allow enough time for the scan. If the action relies on this policy, require `decision.policyEvaluation?.status === "APPLIED"` as well as `ALLOW`.
 
 `capture()` is visibility, never a deny. `flush()` on shutdown.
 
 ## Versioned wrappers
 
 Import `@arcjet/guard/<vendor>/v<major>` — unversioned paths do not resolve.
-Wrappers fail closed by default. HITL (`needsApproval`, `interrupt()`,
+Wrappers block unavailable checks by default. Use `onGuardError: "allow"` per operation to proceed after eligible availability failures. Service denials and completed live-rule denials still block.
+
+HITL (`needsApproval`, `interrupt()`,
 `requireConfirmation`, `canUseTool`) is not a policy gate; Guard still runs
 after a human yes.
 
@@ -120,17 +120,14 @@ treated as failed: Guard still runs without that value, a
 remote DENY stands, then `onGuardError` (`"deny"` by default) decides.
 
 A required policy input that is missing or has the wrong kind is `AJP1003`
-(actor `AJP1002`): wrappers deny, core `guard()` returns ALLOW with
-`hasFailedOpen()`. An input the policy does not declare is dropped with
+(actor `AJP1002`) and leaves policy evaluation `INCOMPLETE`. A required live check that cannot run produces an error denial. An input the policy does not declare is dropped with
 warning `AJ1060`. Copy **Generate the SDK call** from the Console policy so
 names match.
 
 Limits per call: 50 rules (`AJ1003`), 64 inputs, ~100 KB per server string,
 256 items per list. Prompt injection and moderation deny text over 128 KiB;
 moderation evaluates the first 60 KB (`AJ1142`). Empty text is allowed
-unscreened (`AJ1062`). Gate moderation and prompt injection on
-`DENY || hasFailedOpen()`. Warnings reach only the SDK, never the Console —
-log `decision.warnings`.
+unscreened (`AJ1062`). Validate that there is text to scan if the action requires it. Before using the text, require `ALLOW` and reject legacy failed-open allows. Log `decision.warnings` in the application.
 
 Google ADK is `guardPlugin` (no `guardTool`). TanStack AI is
 `guardMiddleware` (do not wrap `execute`): `/tanstack-ai/v1` for

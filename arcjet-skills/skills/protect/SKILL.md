@@ -30,7 +30,7 @@ Load `@arcjet/skills#cli` to get an `ARCJET_KEY` before writing code.
 - [ ] Runtime is Node `>=22.21.0 <23 || >=24.5.0`, Bun ≥ 1.3.0, or Deno stable
 - [ ] `ARCJET_KEY` is in the env file (CLI first; do not leave a TODO)
 - [ ] Shared `arcjet()` client at module scope, `withRule()` for extras
-- [ ] `protect()` inside each route handler, not middleware
+- [ ] One `protect()` call per request, in the handler by default
 - [ ] Rules that should block use `mode: "LIVE"`
 - [ ] Client IP comes from trusted ingress, not a copied forwarding header
 - [ ] Decisions verified with a real request plus CLI or Console
@@ -93,13 +93,13 @@ export async function GET(request: Request) {
 }
 ```
 
-Call `protect()` once per request, in the route handler. Not Express
-middleware. Not Next.js middleware.
+Call `protect()` once per request. Prefer the route handler; if using middleware, scope it to the intended routes.
 
 Branch only when the status differs: rate limit → 429; email / PII /
 prompt injection → 400; then a catch-all `isDenied()` → 403 (remote-rule
-denials only reach it). `isErrored()` fails open: on AI or PII routes deny
-with 503; log-and-allow is fine for Shield, bots, and rate limits.
+denials only reach it). Check `isErrored()` explicitly even when `isAllowed()` is true. On routes that require a content scan, return 503 before forwarding text when the check fails. Shield, bot, and rate-limit routes can log and continue.
+
+In 1.17.0+, a failed live sensitive-info scan can turn an otherwise allowed request into an error decision. A known live denial still blocks. If text must stay on-device until it passes screening, run the local scan separately before submitting the text to a remote scanner.
 
 Configure `sensitiveInfo` with `backend: rampart()` from
 `@arcjet/sensitive-info-rampart` (on-device PII detection). It runs on
@@ -137,7 +137,6 @@ Nested `metadata` is for the Console — no secrets, no PII.
 ## Common mistakes
 
 - `@arcjet/guard` on an HTTP route (or a request adapter on a tool call)
-- `protect()` in middleware
 - Double `protect()` (double-counts rate limits)
 - Dry-run rules that look like they block
 - Both `allow` and `deny` on `detectBot`
