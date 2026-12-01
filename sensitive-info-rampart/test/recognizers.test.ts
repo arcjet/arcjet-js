@@ -122,8 +122,11 @@ test("labelled structured candidates preserve complete original spans", function
     [routingNumberRecognizer, "ABA routing number: 310000004", "310000004"],
     [secondaryAddressRecognizer, "Billing address: Unit 51C", "Unit 51C"],
     [secondaryAddressRecognizer, "Delivery address: Apartment 27", "Apartment 27"],
+    [secondaryAddressRecognizer, "Suite #4B", "Suite #4B"],
+    [secondaryAddressRecognizer, "Apt. 12-A", "Apt. 12-A"],
     [stateRecognizer, "Billing state: Oregon in a form", "Oregon"],
     [stateRecognizer, "Home state: New Jersey in a form", "New Jersey"],
+    [stateRecognizer, "State: New\nYork", "New\nYork"],
   ] as const;
   for (const [recognizer, text, expected] of cases) {
     const spans = recognizer(text);
@@ -140,6 +143,16 @@ test("labelled candidates reject invalid and absent values", function () {
   assert.deepEqual(routingNumberRecognizer("Routing number: 120000004"), []);
   assert.deepEqual(secondaryAddressRecognizer("Mailing address: no unit"), []);
   assert.deepEqual(secondaryAddressRecognizer("Suite unknown"), []);
+  for (const text of ["step1", "Steam64", "stereo3", "unity3d", "unittest2"]) {
+    assert.deepEqual(secondaryAddressRecognizer(text), [], text);
+  }
   assert.deepEqual(stateRecognizer("Mailing state: unknown"), []);
   assert.deepEqual(bankAccountRecognizer("Bank account: none"), []);
+});
+
+test("secondaryAddressRecognizer handles a long digit-free token promptly", function () {
+  const value = "ste-".repeat(25_000);
+  const start = performance.now();
+  assert.deepEqual(secondaryAddressRecognizer(value), []);
+  assert.ok(performance.now() - start < 2_000);
 });

@@ -93,7 +93,7 @@ const SSN = /\b\d{3}-\d{2}-\d{4}\b/g;
 const BANK_ACCOUNT = /\b(?:bank\s+account|account\s+number)\s*(?::|#|is)\s*(\d{6,17})\b/gi;
 const ROUTING_NUMBER = /\b(?:ABA\s+)?routing\s+(?:number|no\.?)\s*(?::|#|is)\s*(\d{9})\b/gi;
 const SECONDARY_ADDRESS =
-  /\b(?:apartment|apt\.?|suite|ste\.?|unit)\s*#?\s*[A-Za-z0-9-]*\d[A-Za-z0-9-]*\b/gi;
+  /\b(?:apartment|apt\.?|suite|ste\.?|unit)(?:\s*#\s*|\s+)[A-Za-z]{0,3}-?\d[A-Za-z0-9-]{0,10}\b/gi;
 const STATE_NAMES = new Set([
   "alabama",
   "alaska",
@@ -221,8 +221,9 @@ export const stateRecognizer: Recognizer = (value) => {
   for (const match of value.matchAll(STATE)) {
     const candidate = match[1];
     if (!candidate || match.index === undefined) continue;
-    const state = STATE_NAMES.has(candidate.toLowerCase()) ? candidate : candidate.split(/\s+/)[0];
-    if (!STATE_NAMES.has(state.toLowerCase())) continue;
+    const normalized = candidate.replace(/\s+/g, " ").toLowerCase();
+    const state = STATE_NAMES.has(normalized) ? candidate : candidate.split(/\s+/)[0];
+    if (!STATE_NAMES.has(state.replace(/\s+/g, " ").toLowerCase())) continue;
     const start = match.index + match[0].lastIndexOf(candidate);
     spans.push({ start, end: start + state.length, type: "STATE" });
   }
