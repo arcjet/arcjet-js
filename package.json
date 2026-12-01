@@ -24,6 +24,10 @@
   "overrides": {
     "@strands-agents/sdk": {
       "@anthropic-ai/sdk": "1.1.0"
+    },
+    "miniflare": {
+      "sharp": ">=0.35.5",
+      "undici": ">=7.29.1"
     }
   },
   "engines": {
