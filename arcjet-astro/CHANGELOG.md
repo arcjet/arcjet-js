@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.18.0](https://github.com/arcjet/arcjet-js/compare/v1.17.0...@arcjet/astro-v1.18.0) (2026-12-04)
+
+
+### 🧹 Miscellaneous Chores
+
+* **@arcjet/astro:** Synchronize arcjet-js versions
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @arcjet/body bumped from 1.17.0 to 1.18.0
+    * @arcjet/env bumped from 1.17.0 to 1.18.0
+    * @arcjet/headers bumped from 1.17.0 to 1.18.0
+    * @arcjet/ip bumped from 1.17.0 to 1.18.0
+    * @arcjet/logger bumped from 1.17.0 to 1.18.0
+    * @arcjet/protocol bumped from 1.17.0 to 1.18.0
+    * @arcjet/transport bumped from 1.17.0 to 1.18.0
+    * arcjet bumped from 1.17.0 to 1.18.0
+
 ## [1.17.0](https://github.com/arcjet/arcjet-js/compare/v1.16.0...@arcjet/astro-v1.17.0) (2026-12-01)
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.18.0](https://github.com/arcjet/arcjet-js/compare/v1.17.0...@arcjet/cache-v1.18.0) (2026-12-04)
+
+
+### 📚 Tests
+
+* **cache:** stop the TTL assertions straddling a second boundary ([#6392](https://github.com/arcjet/arcjet-js/issues/6392)) ([f67b82a](https://github.com/arcjet/arcjet-js/commit/f67b82a73112c3a83380d8573e96d0201ed7b28a))
+
 ## [1.17.0](https://github.com/arcjet/arcjet-js/compare/v1.16.0...@arcjet/cache-v1.17.0) (2026-12-01)
 
 

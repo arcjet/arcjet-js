@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.18.0](https://github.com/arcjet/arcjet-js/compare/v1.17.0...@arcjet/protocol-v1.18.0) (2026-12-04)
+
+
+### 🧹 Miscellaneous Chores
+
+* **@arcjet/protocol:** Synchronize arcjet-js versions
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @arcjet/cache bumped from 1.17.0 to 1.18.0
+
 ## [1.17.0](https://github.com/arcjet/arcjet-js/compare/v1.16.0...@arcjet/protocol-v1.17.0) (2026-12-01)
 
 
