@@ -26,6 +26,9 @@
       "@anthropic-ai/sdk": "1.1.0"
     },
     "cross-spawn": "^7.1.2",
+    "eve-v0": {
+      "undici": "8.12.4"
+    },
     "miniflare": {
       "sharp": ">=0.35.5",
       "undici": ">=7.29.1"
