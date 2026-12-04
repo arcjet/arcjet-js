@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.18.0](https://github.com/arcjet/arcjet-js/compare/v1.17.0...nosecone-v1.18.0) (2026-12-04)
+
+
+### 🧹 Miscellaneous Chores
+
+* **nosecone:** Synchronize arcjet-js versions
+
 ## [1.17.0](https://github.com/arcjet/arcjet-js/compare/v1.16.0...nosecone-v1.17.0) (2026-12-01)
 
 

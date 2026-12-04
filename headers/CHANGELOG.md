@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.18.0](https://github.com/arcjet/arcjet-js/compare/v1.17.0...@arcjet/headers-v1.18.0) (2026-12-04)
+
+
+### 🧹 Miscellaneous Chores
+
+* **@arcjet/headers:** Synchronize arcjet-js versions
+
 ## [1.17.0](https://github.com/arcjet/arcjet-js/compare/v1.16.0...@arcjet/headers-v1.17.0) (2026-12-01)
 
 

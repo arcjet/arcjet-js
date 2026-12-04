@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.18.0](https://github.com/arcjet/arcjet-js/compare/v1.17.0...@arcjet/guard-v1.18.0) (2026-12-04)
+
+
+### 🧹 Miscellaneous Chores
+
+* **@arcjet/guard:** Synchronize arcjet-js versions
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @arcjet/analyze bumped from 1.17.0 to 1.18.0
+    * @arcjet/logger bumped from 1.17.0 to 1.18.0
+    * @arcjet/transport bumped from 1.17.0 to 1.18.0
+
 ## [1.17.0](https://github.com/arcjet/arcjet-js/compare/v1.16.0...@arcjet/guard-v1.17.0) (2026-12-01)
 
 
