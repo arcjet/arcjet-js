@@ -102,7 +102,7 @@ Ask only what you cannot infer from the code; suggest defaults.
 ## The six things readers get wrong
 
 1. **There is no `guardInbound`.** Screen prompt injection before
-   `Runner.runAsync` with `guard()`. Check `hasFailedOpen()`.
+   `Runner.runAsync` with `guard()`. Require `ALLOW` and reject legacy failed-open allows when supporting older SDKs.
    `onUserMessageCallback` is not Guard.
 2. **`requireConfirmation` / `requestConfirmation` / `SecurityPlugin`
    CONFIRM is not a policy gate.** It is HITL. After a human yes,
@@ -227,11 +227,8 @@ const decision = await arcjet.guard({
   ...googleAdkContext({ context: { sessionId: conversationId } }),
 });
 
-if (decision.conclusion === "DENY") {
+if (decision.conclusion !== "ALLOW" || decision.hasFailedOpen()) {
   throw new Error("message blocked");
-}
-if (decision.hasFailedOpen()) {
-  throw new Error("inbound screening failed open");
 }
 
 for await (const event of runner.runAsync({
@@ -274,8 +271,7 @@ its resume value as correlation.
 ## Verify the integration
 
 1. `npm run typecheck` passes.
-2. Exercise inbound PI (before `Runner.runAsync`, including
-   `hasFailedOpen()`), a plugin deny-dict skip, undefined execute,
+2. Exercise inbound PI (before `Runner.runAsync`, including an unavailable scan), a plugin deny-dict skip, undefined execute,
    first-plugin short-circuit (Arcjet first), no-throw, never-mint,
    and fail-closed (an unreachable guard → deny dict, never
    `undefined`). Confirm the denial is a dict and the run is not a

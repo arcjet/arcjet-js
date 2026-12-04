@@ -148,7 +148,7 @@ const lookupLimit = tokenBucket({
   maxTokens: 10,
 });
 
-export default guardTool(
+export default guardTool<{ orderId: string }, { orderId: string; status: string }>(
   arcjet,
   defineTool({
     description: "Look up an order by ID",

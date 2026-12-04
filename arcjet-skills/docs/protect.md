@@ -101,8 +101,7 @@ Install the adapter with the project's package manager. Do not hand-edit
 
 ## Call `protect()` in the handler
 
-Call `protect()` inside each route handler, once per request. Do not call it
-from Express middleware or Next.js middleware.
+Call `protect()` once per request. Prefer the route handler so each route can choose its own rules. If the application already uses scoped middleware, call it there or in the handler only.
 
 ```ts
 export async function GET(request: Request) {
@@ -125,7 +124,7 @@ differ:
   `if (decision.isDenied())` 403 after the specific arms. Don't skip it:
   remote-rule denials only reach the catch-all.
 
-`decision.isErrored()` means the SDK failed open. On routes that send text to
+Check `decision.isErrored()` explicitly, because `isAllowed()` can also be true on error. On routes that send text to
 a model or screen PII, deny with 503. Log-and-allow is acceptable for Shield,
 bots, and rate limits. `protect()` also returns an ERROR decision for a
 missing or empty `ARCJET_KEY` and for non-array `characteristics`.
@@ -154,6 +153,10 @@ Rules that need extra input at `protect()` time: `tokenBucket` needs
 `{ requested }`, `validateEmail` / `protectSignup` need `{ email }`,
 `sensitiveInfo` needs `{ sensitiveInfoValue }`, `detectPromptInjection`
 needs `{ detectPromptInjectionMessage }`.
+
+In 1.17.0+, a failed live sensitive-info scan can turn an otherwise allowed request into an error decision. A known live denial still blocks. If text must stay on-device until it passes screening, run the local scan separately before submitting the text to a remote scanner.
+
+Sensitive-info configuration rejects unknown names unless you supply a custom detector or backend. Names that resemble built-in types are rejected even with custom detection. The built-in email detector requires a dotted domain or bracketed address literal. The Rampart backend now uses native card detection; `creditCardRecognizer` is deprecated.
 
 Configure `sensitiveInfo` with `backend: rampart()` from
 `@arcjet/sensitive-info-rampart`, which detects PII on-device. Rampart runs on
@@ -225,7 +228,6 @@ before reading.
 ## Common mistakes
 
 - Using `@arcjet/guard` on an HTTP route, or a request adapter on a tool call
-- Calling `protect()` in middleware instead of the route handler
 - Calling `protect()` twice for the same request (double-counts rate limits)
 - Leaving rules in `DRY_RUN` and expecting them to block
 - Passing both `allow` and `deny` to `detectBot`

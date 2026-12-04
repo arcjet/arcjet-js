@@ -69,7 +69,7 @@ The Console calls a site an **actor**; the CLI and API call it a **site**.
 | Actor key | `ajkey_` | `sites get-key --site-id` | SDK `ARCJET_KEY` (`protect()`, `guard()`) |
 | Project key | `aj_prj_key_` | `projects get-key --project-id` | Coding-agent hooks, OpenTelemetry export, capture-only clients |
 
-Never write an `aj_prj_key_` value as the SDK's `ARCJET_KEY`. `protect()` and `guard()` need the actor key.
+Use the actor key for the SDK. For a temporary project or actor created with `--kind temporary`, keep the key from the creation response. Temporary resources are omitted from the normal list and their keys cannot be fetched later with `get-key`.
 
 ## Common workflows
 
@@ -78,8 +78,9 @@ Never write an `aj_prj_key_` value as the SDK's `ARCJET_KEY`. `protect()` and `g
 ```bash
 arcjet auth status || arcjet auth login
 arcjet teams list --output json
+arcjet projects list --team-id <team_id> --output json
 arcjet sites list --team-id <team_id> --output json
-arcjet sites create --team-id <team_id> --name "<project>"   # preview; then run confirmCommand
+arcjet sites create --team-id <team_id> --project-id <project_id> --name "<actor>"   # preview; then run confirmCommand
 arcjet sites get-key --site-id <site_id> --output json --fields key
 ```
 
@@ -95,7 +96,7 @@ The confirmed `sites create` output already includes `siteId` and `key`.
 
 **Manage remote rules:** `rules list` → `rules create` (DRY_RUN; confirm) → `analyze dry-run-impact` → `rules promote` (LIVE; confirm). `rules update --mode MODE_LIVE|MODE_DRY_RUN`.
 
-**Guard policies:** the CLI has no policy commands. Use the Console or MCP (`@arcjet/skills#mcp`).
+**Guard policies:** the CLI has no policy commands. Use the Console or MCP ([mcp.md](mcp.md)).
 
 ## Command reference
 

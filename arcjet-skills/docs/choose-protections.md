@@ -48,9 +48,7 @@ always need an explicit `key` and `bucket`.
 text before it reaches a model or tool argument, and on tool results that
 fetch untrusted content. The rule is a binary detect — there is no
 `threshold` or `score`. Text over 128 KiB is denied in LIVE. Empty or
-missing text is an error result, which fails open. Fail closed: deny (503)
-when the decision errored. The text is sent to Arcjet and stored with the
-decision.
+missing text can be left unscreened. Validate the text before a required scan. On HTTP routes, return 503 if the decision errored. For Guard, require `ALLOW` and reject legacy failed-open decisions if supporting older SDKs. Arcjet stores the submitted text with the decision by default.
 
 ## Unsafe content
 
@@ -58,11 +56,7 @@ decision.
 result is `{ detected, detectedCategories, billing? }` (`text_units` when
 present). `detectedCategories` lists `SEXUALLY_EXPLICIT`, `MISCONDUCT`,
 `HATE_SPEECH`, `INSULTS` (plus any future string) in fixed catalogue order;
-scores and thresholds are never returned. Gate on `detected` /
-`DENY || hasFailedOpen()` – the list can be empty even when `detected` is
-true. Never gate on `reason === "MODERATE_CONTENT"` alone. On published
-`@arcjet/guard` 1.16.0 the field is absent (merged on `main` in #6380) –
-check installed types. Only the first 60 KB is evaluated (`AJ1142`); over
+scores and thresholds are never returned. Use the decision to gate the operation and `detected` for diagnostics. The category field ships in `@arcjet/guard` 1.17.0+ and can be empty even when `detected` is true. Only the first 60 KB is evaluated (`AJ1142`); over
 128 KiB is denied (`AJ1141`). Don't copy the checked text into `metadata`.
 
 ## Data loss prevention
@@ -81,7 +75,7 @@ when the decision errored.
 PHI types (`MEDICAL_RECORD_NUMBER`, `HEALTH_PLAN_BENEFICIARY_NUMBER`,
 `LICENSE_PLATE_NUMBER`, `VEHICLE_IDENTIFICATION_NUMBER`, `DEVICE_IDENTIFIER`)
 are detected only by the server-side detector in a remote Guard policy reading
-a `SERVER` input. On-device rules never match them.
+a `SERVER` input. When the operation depends on this policy, require `ALLOW` and status `APPLIED`.
 
 **Rules:** `sensitiveInfo` (request-based) and `localDetectSensitiveInfo`
 (Guard).
@@ -119,10 +113,9 @@ Claude Code, Copilot, Codex, Cursor, and Muse Code are not `protect()` or
 attached to **Execute on** (Tool call, Prompt, or Model switch), then install
 the hooks from the vendor's page under https://docs.arcjet.com/coding-agents.
 Hooks take the project key (`aj_prj_key_`). Don't add a `matcher`, `label`,
-or `?surface=`. Claude Code and Copilot HTTP hooks fail open on any non-2xx,
-including `401`, so "no denials" does not mean "working".
+or `?surface=`. Claude Code and Copilot HTTP hooks generally fail open on timeouts, network errors, or non-2xx responses. Claude Code blocks a model switch if its `PreModelSwitch` hook times out. See the [hook behavior reference](https://docs.arcjet.com/coding-agents/hooks/).
 
 ## Shadow AI discovery
 
 Which AI tools employees use is Arcjet Discovery, an MDM-deployed endpoint
-agent. It is not an SDK. Don't write `protect()` or `guard()` code for it.
+agent. View inventory and usage in the Console or through Arcjet MCP. Follow the [deployment guide](https://docs.arcjet.com/shadow-ai/deploy/); contact Arcjet support for Windows deployment.

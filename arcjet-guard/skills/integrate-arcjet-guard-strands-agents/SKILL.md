@@ -251,7 +251,7 @@ const decision = await arcjet.guard({
   ...strandsAgentContext({ invocationState }),
 });
 
-if (decision.conclusion === "DENY") {
+if (decision.conclusion !== "ALLOW" || decision.hasFailedOpen()) {
   throw new Error("message blocked");
 }
 
