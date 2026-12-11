@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.18.0](https://github.com/arcjet/arcjet-js/compare/v1.17.0...@arcjet/guard-v1.18.0) (2026-12-11)
+
+
+### 📝 Documentation
+
+* **skills:** teach Guard fail-closed and published 1.17 APIs ([#6397](https://github.com/arcjet/arcjet-js/issues/6397)) ([8b21595](https://github.com/arcjet/arcjet-js/commit/8b21595a8f20860119b39183f5547c7c4d1daa02))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @arcjet/analyze bumped from 1.17.0 to 1.18.0
+    * @arcjet/logger bumped from 1.17.0 to 1.18.0
+    * @arcjet/transport bumped from 1.17.0 to 1.18.0
+
 ## [1.17.0](https://github.com/arcjet/arcjet-js/compare/v1.16.0...@arcjet/guard-v1.17.0) (2026-12-01)
 
 

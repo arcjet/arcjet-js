@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.18.0](https://github.com/arcjet/arcjet-js/compare/v1.17.0...@nosecone/sveltekit-v1.18.0) (2026-12-11)
+
+
+### 🧹 Miscellaneous Chores
+
+* **@nosecone/sveltekit:** Synchronize arcjet-js versions
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * nosecone bumped from 1.17.0 to 1.18.0
+
 ## [1.17.0](https://github.com/arcjet/arcjet-js/compare/v1.16.0...@nosecone/sveltekit-v1.17.0) (2026-12-01)
 
 

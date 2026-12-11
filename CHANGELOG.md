@@ -1,5 +1,28 @@
 # Changelog
 
+## [1.18.0](https://github.com/arcjet/arcjet-js/compare/v1.17.0...v1.18.0) (2026-12-11)
+
+
+### 🚀 New Features
+
+* remove @arcjet/deno, @arcjet/redact and @arcjet/redact-wasm ([#6394](https://github.com/arcjet/arcjet-js/issues/6394)) ([b85f3a7](https://github.com/arcjet/arcjet-js/commit/b85f3a768e71974ecb351cf8b7950ab59cb72b48))
+
+
+### 📝 Documentation
+
+* **skills:** teach Guard fail-closed and published 1.17 APIs ([#6397](https://github.com/arcjet/arcjet-js/issues/6397)) ([8b21595](https://github.com/arcjet/arcjet-js/commit/8b21595a8f20860119b39183f5547c7c4d1daa02))
+
+
+### 📚 Tests
+
+* **cache:** stop the TTL assertions straddling a second boundary ([#6392](https://github.com/arcjet/arcjet-js/issues/6392)) ([f67b82a](https://github.com/arcjet/arcjet-js/commit/f67b82a73112c3a83380d8573e96d0201ed7b28a))
+
+
+### 🔨 Build System
+
+* **deps-dev:** override undici to 8.12.4 under eve-v0 ([#6396](https://github.com/arcjet/arcjet-js/issues/6396)) ([8392a78](https://github.com/arcjet/arcjet-js/commit/8392a782fb1a40c69d4a66d02a5e7fa578dcd736))
+* **deps:** bump terser from 5.49.0 to 5.51.4 ([#6391](https://github.com/arcjet/arcjet-js/issues/6391)) ([6fc25a3](https://github.com/arcjet/arcjet-js/commit/6fc25a305f622d1b4571070184cdf0ce15c971d1))
+
 ## [1.17.0](https://github.com/arcjet/arcjet-js/compare/v1.16.0...v1.17.0) (2026-12-01)
 
 
