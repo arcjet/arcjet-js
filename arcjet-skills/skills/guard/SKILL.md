@@ -13,6 +13,7 @@ sources:
   # Reviewed 2026-11-19: docs/guard.md scopes vercel-eve/v1 to ≥1.17.0 with a ≤1.16.0 export check; this skill has no per-SDK import table.
   # Reviewed 2026-11-19: docs/choose-protections.md / protect.md add CATEGORY:AI_AGENT; this skill is unaffected.
   # Reviewed 2026-11-23: docs/guard.md adds moderateContent detectedCategories.
+  # Reviewed 2026-12-11: docs/guard.md fail-closed core guard() + published detectedCategories.
   - docs/guard.md
 ---
 
@@ -71,17 +72,18 @@ async function getWeather(userId: string) {
     return { error: decision.reason };
   }
   if (decision.hasFailedOpen()) {
-    // ALLOW only because a rule could not run — deny for content scans
+    // Older clients / residual ALLOW-with-error only
     return { error: "unavailable" };
   }
   // ... run the tool
 }
 ```
 
-Core `guard()` fails open — check `hasFailedOpen()`. `warnings` never change
-the conclusion. Rate-limit rules need `key` and `bucket`. Nested `metadata`
-is Console-only; no secrets or PII. `decision.reason` is a flat string on
-DENY and `undefined` on ALLOW.
+Core `guard()` fails closed (`DENY`+`ERROR` when a required LIVE check
+cannot finish). Also check `hasFailedOpen()` for older clients. `warnings`
+never change the conclusion. Rate-limit rules need `key` and `bucket`. Nested
+`metadata` is Console-only; no secrets or PII. `decision.reason` is a flat
+string on DENY and `undefined` on ALLOW.
 
 Use `localDetectSensitiveInfo({ backend: rampart() })` from
 `@arcjet/sensitive-info-rampart` for PII (names, addresses, government IDs,
@@ -90,7 +92,7 @@ inherit the client's `sensitiveInfoBackend`, so share one instance. On
 Cloudflare Workers or edge runtimes, pass `rampart()` a `classify` function.
 `moderateContent()` is Guard-only. Result includes `detectedCategories`
 (`SEXUALLY_EXPLICIT`, `MISCONDUCT`, `HATE_SPEECH`, `INSULTS`); decide on
-`detected`. Absent from published 1.16.0 – check installed types.
+`detected`. Ships in `@arcjet/guard` **1.17.0**.
 
 Rampart denies input longer than `maxInputChars` (default `100_000`)
 without scanning it: the rule returns DENY with no detected entities, and a
@@ -120,17 +122,17 @@ treated as failed: Guard still runs without that value, a
 remote DENY stands, then `onGuardError` (`"deny"` by default) decides.
 
 A required policy input that is missing or has the wrong kind is `AJP1003`
-(actor `AJP1002`): wrappers deny, core `guard()` returns ALLOW with
-`hasFailedOpen()`. An input the policy does not declare is dropped with
-warning `AJ1060`. Copy **Generate the SDK call** from the Console policy so
-names match.
+(actor `AJP1002`): wrappers deny; core `guard()` returns `DENY` with reason
+`ERROR`. An input the policy does not declare is dropped with warning
+`AJ1060`. Copy **Generate the SDK call** from the Console policy so names
+match.
 
 Limits per call: 50 rules (`AJ1003`), 64 inputs, ~100 KB per server string,
 256 items per list. Prompt injection and moderation deny text over 128 KiB;
 moderation evaluates the first 60 KB (`AJ1142`). Empty text is allowed
-unscreened (`AJ1062`). Gate moderation and prompt injection on
-`DENY || hasFailedOpen()`. Warnings reach only the SDK, never the Console —
-log `decision.warnings`.
+unscreened (`AJ1062`). Gate moderation and prompt injection on `DENY`
+(covers `ERROR` denials); also block `hasFailedOpen()` for older clients.
+Warnings reach only the SDK, never the Console — log `decision.warnings`.
 
 Google ADK is `guardPlugin` (no `guardTool`). TanStack AI is
 `guardMiddleware` (do not wrap `execute`): `/tanstack-ai/v1` for

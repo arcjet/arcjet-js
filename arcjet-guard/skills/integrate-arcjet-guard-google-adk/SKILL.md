@@ -13,6 +13,7 @@ sources:
   # Reviewed 2026-11-05: the README adds claude-managed-agents/v1 for @anthropic-ai/sdk 1.x; cross-references point at /v1.
   # Reviewed 2026-11-19: the README adds @arcjet/guard/vercel-eve/v1 for Eve 1.x and scopes /v0 to Eve 0.x; this skill is unaffected.
   # Reviewed 2026-11-23: the README adds content moderation detectedCategories; this skill is unaffected.
+  # Reviewed 2026-12-11: inbound fail-closed teaching for core guard().
   - README.md
 ---
 
@@ -102,7 +103,7 @@ Ask only what you cannot infer from the code; suggest defaults.
 ## The six things readers get wrong
 
 1. **There is no `guardInbound`.** Screen prompt injection before
-   `Runner.runAsync` with `guard()`. Check `hasFailedOpen()`.
+   `Runner.runAsync` with `guard()`. Gate on `conclusion === "DENY"`; also check `hasFailedOpen()` for older clients.
    `onUserMessageCallback` is not Guard.
 2. **`requireConfirmation` / `requestConfirmation` / `SecurityPlugin`
    CONFIRM is not a policy gate.** It is HITL. After a human yes,
@@ -231,7 +232,7 @@ if (decision.conclusion === "DENY") {
   throw new Error("message blocked");
 }
 if (decision.hasFailedOpen()) {
-  throw new Error("inbound screening failed open");
+  throw new Error("inbound screening unavailable");
 }
 
 for await (const event of runner.runAsync({

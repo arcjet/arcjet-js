@@ -28,8 +28,8 @@ export const arcjet = launchArcjet({ key: process.env.ARCJET_KEY! });
 
 Create the client once at module scope. Prefer passing the client explicitly.
 `registerArcjet` enables free `guard()` / `capture()` / `flush()` when you
-cannot thread a client. Free `guard()` fail-opens if nothing is registered —
-check `hasFailedOpen()` and do not treat that ALLOW as a pass.
+cannot thread a client. Free `guard()` returns `DENY` with reason `ERROR` if
+nothing is registered.
 
 Declare rules at module scope so `.deniedResult(decision)` and
 `.errorResult(decision)` have a stable reference.
@@ -83,11 +83,12 @@ A denial by one rule still spends the others' budget in the same `guard()`
 call. Split rules across two calls if a PII false positive must not drain a
 rate-limit bucket.
 
-`guard()` never throws for runtime degradation. `hasFailedOpen()` is true
-when ALLOW means a rule or the decision could not be processed — that is
-the fail-closed gate. `warnings` are request-validation diagnostics; they
-never change the conclusion. Prefer `hasFailedOpen()` over deprecated
-`hasError()`.
+`guard()` never throws for runtime degradation. From 1.17.0, a timeout,
+unavailable response, missing/invalid LIVE verdict, or no registered client
+returns `DENY` with reason `ERROR` — inspect `errorResults()`. `hasFailedOpen()`
+is true only when ALLOW means a rule/decision could not be processed (older
+clients). Prefer `errorResults()` / `hasFailedOpen()` over deprecated
+`hasError()`. `warnings` never change the conclusion.
 
 Pass `correlationId` to join a guard decision with a request or agent
 trace. It is a dedicated field, not metadata.
@@ -95,7 +96,7 @@ trace. It is a dedicated field, not metadata.
 Use `localDetectSensitiveInfo({ backend: rampart() })` from
 `@arcjet/sensitive-info-rampart` for PII: it detects names, addresses,
 government / financial identifiers, card, email, phone, and IP on-device.
-Always pass the backend; a Rampart entity listed without it never matches.
+Always pass the backend; a Rampart entity listed without it never matches. Unknown or lookalike entity names throw; `user@localhost` is not email.
 The rule doesn't inherit `launchArcjet({ sensitiveInfoBackend })`, so share
 one Rampart instance between the client and the rule. Rampart's bundled loader
 needs a filesystem; on Cloudflare Workers or other edge runtimes, pass
@@ -104,8 +105,7 @@ needs a filesystem; on Cloudflare Workers or other edge runtimes, pass
 `detectedCategories` (`SEXUALLY_EXPLICIT`, `MISCONDUCT`, `HATE_SPEECH`,
 `INSULTS`, plus any future string), and optional `billing` (`text_units`).
 Scores and thresholds are never returned. Decide on `detected`; the list can
-be empty even when `detected` is true. Absent from published `@arcjet/guard`
-1.16.0 – check installed types (`main` #6380).
+be empty even when `detected` is true. Ships in `@arcjet/guard` **1.17.0**.
 
 Rampart denies input longer than `maxInputChars` (default `100_000`)
 without scanning it: the rule returns DENY with no detected entities, and a
@@ -141,8 +141,10 @@ Unversioned aliases do not resolve. Load the matching
 `@arcjet/guard#integrate-arcjet-guard-*` skill for the integration you are
 implementing. Those skills ship in the `@arcjet/guard` package.
 
-Framework wrappers fail closed by default when Guard is unavailable. Core
-`guard()` fails open — check `hasFailedOpen()`.
+Framework wrappers fail closed by default when Guard is unavailable
+(`onGuardError: "allow"` to proceed after an eligible availability failure).
+Core `guard()` also fails closed (`DENY`+`ERROR` when a required LIVE check
+cannot finish). HTTP `protect()` is unchanged.
 
 JS LangChain `createAgent` is `@arcjet/guard/langchain/v1`, not LangGraph.
 JS Google ADK is `guardPlugin` on the Runner — there is no `guardTool`.
@@ -164,17 +166,17 @@ treated as failed: Guard still runs without that value, a
 remote DENY stands, then `onGuardError` (`"deny"` by default) decides.
 
 A required policy input that is missing or has the wrong kind is `AJP1003`
-(actor `AJP1002`): wrappers deny, core `guard()` returns ALLOW with
-`hasFailedOpen()`. An input the policy does not declare is dropped with
-warning `AJ1060`. Copy **Generate the SDK call** from the Console policy so
-names match.
+(actor `AJP1002`): wrappers deny; core `guard()` returns `DENY` with reason
+`ERROR` (incomplete required LIVE). An input the policy does not declare is
+dropped with warning `AJ1060`. Copy **Generate the SDK call** from the Console
+policy so names match.
 
 Limits per call: 50 rules (`AJ1003`), 64 inputs, ~100 KB per server string,
 256 items per list. Prompt injection and moderation deny text over 128 KiB;
 moderation evaluates the first 60 KB (`AJ1142`). Empty text is allowed
-unscreened (`AJ1062`). Gate moderation and prompt injection on
-`DENY || hasFailedOpen()`. Warnings reach only the SDK, never the Console —
-log `decision.warnings`.
+unscreened (`AJ1062`). Gate moderation and prompt injection on `DENY`
+(covers `ERROR` denials); also block `hasFailedOpen()` for older clients.
+Warnings reach only the SDK, never the Console — log `decision.warnings`.
 
 Every adapter uses one `ArcjetDenialResult` payload
 (`{ arcjetDenied: true, reason, message, retryable }`). Delivery is
