@@ -13,6 +13,7 @@ sources:
   # Reviewed 2026-11-19: the README adds @arcjet/guard/vercel-eve/v1 for Eve 1.x and scopes /v0 to Eve 0.x; this skill is unaffected.
   # Reviewed 2026-11-23: the README adds content moderation detectedCategories; this skill is unaffected.
   # Reviewed 2026-12-11: inbound fail-closed teaching for core guard().
+  # Reviewed 2026-12-11: review follow-up — inbound DENY gate / outage wording.
   - README.md
 ---
 
@@ -76,10 +77,11 @@ whose cached result is safe to return without a Guard decision.
 
 There is no first-class inbound channel, so there is no
 `guardInbound`. Put prompt-injection (and other inbound rules) in the
-application before `chat()`. Call `guard()` directly. `guard()` fails
-open — callers must check `hasFailedOpen()`. TanStack's
-`contentGuardMiddleware` redacts the stream; it is not this policy
-gate.
+application before `chat()`. Call `guard()` directly. Core `guard()`
+fails closed (`DENY`+`ERROR` when a required LIVE check cannot finish).
+Gate on `conclusion === "DENY"`; also block `hasFailedOpen()` when
+accepting older clients. TanStack's `contentGuardMiddleware` redacts the
+stream; it is not this policy gate.
 
 ## `needsApproval` / `defineInterrupt` / `onInterruptBoundary` is HITL, not a policy gate.
 
