@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.18.0](https://github.com/arcjet/arcjet-js/compare/v1.17.0...@arcjet/analyze-wasm-v1.18.0) (2026-12-11)
+
+
+### 🚀 New Features
+
+* remove @arcjet/deno, @arcjet/redact and @arcjet/redact-wasm ([#6394](https://github.com/arcjet/arcjet-js/issues/6394)) ([b85f3a7](https://github.com/arcjet/arcjet-js/commit/b85f3a768e71974ecb351cf8b7950ab59cb72b48))
+
 ## [1.17.0](https://github.com/arcjet/arcjet-js/compare/v1.16.0...@arcjet/analyze-wasm-v1.17.0) (2026-12-01)
 
 

@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.18.0](https://github.com/arcjet/arcjet-js/compare/v1.17.0...@arcjet/skills-v1.18.0) (2026-12-11)
+
+
+### 🚀 New Features
+
+* remove @arcjet/deno, @arcjet/redact and @arcjet/redact-wasm ([#6394](https://github.com/arcjet/arcjet-js/issues/6394)) ([b85f3a7](https://github.com/arcjet/arcjet-js/commit/b85f3a768e71974ecb351cf8b7950ab59cb72b48))
+
+
+### 📝 Documentation
+
+* **skills:** teach Guard fail-closed and published 1.17 APIs ([#6397](https://github.com/arcjet/arcjet-js/issues/6397)) ([8b21595](https://github.com/arcjet/arcjet-js/commit/8b21595a8f20860119b39183f5547c7c4d1daa02))
+
 ## [1.17.0](https://github.com/arcjet/arcjet-js/compare/v1.16.0...@arcjet/skills-v1.17.0) (2026-12-01)
 
 
