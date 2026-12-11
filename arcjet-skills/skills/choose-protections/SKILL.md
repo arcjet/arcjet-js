@@ -11,6 +11,7 @@ metadata:
 sources:
   # Reviewed 2026-11-19: docs/choose-protections.md adds CATEGORY:AI_AGENT + isAiAgent.
   # Reviewed 2026-11-23: docs/choose-protections.md adds moderateContent detectedCategories.
+  # Reviewed 2026-12-11: docs/choose-protections.md published detectedCategories + fail-closed gate.
   - docs/choose-protections.md
 ---
 
@@ -50,8 +51,8 @@ redeploy — load `@arcjet/skills#cli` or `@arcjet/skills#mcp`.
 Do not:
 
 - Fail open on AI or PII routes. Deny (503) when a prompt-injection or
-  sensitive-info decision errored, and gate moderation on
-  `DENY || hasFailedOpen()`.
+  sensitive-info decision errored, and gate Guard moderation on `DENY`
+  (also `hasFailedOpen()` for older clients).
 - Send more than 128 KiB to prompt injection or moderation (denied in LIVE).
   Moderation evaluates only the first 60 KB.
 - Expect on-device sensitive-info rules to find PHI types.

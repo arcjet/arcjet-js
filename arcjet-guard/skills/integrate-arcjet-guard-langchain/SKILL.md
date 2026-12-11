@@ -13,6 +13,8 @@ sources:
   # Reviewed 2026-11-05: the README adds claude-managed-agents/v1 for @anthropic-ai/sdk 1.x; cross-references point at /v1.
   # Reviewed 2026-11-19: the README adds @arcjet/guard/vercel-eve/v1 for Eve 1.x and scopes /v0 to Eve 0.x; this skill is unaffected.
   # Reviewed 2026-11-23: the README adds content moderation detectedCategories; this skill is unaffected.
+  # Reviewed 2026-12-11: inbound fail-closed teaching for core guard().
+  # Reviewed 2026-12-11: review follow-up — inbound DENY gate / outage wording.
   - README.md
 ---
 
@@ -101,11 +103,12 @@ Ask only what you cannot infer from the code; suggest defaults.
    `agent.invoke(..., { configurable: { thread_id } })`. That id is the
    correlation id, not the user. wrapToolCall only sees
    `runtime.configurable.thread_id` as of langchain 1.2.34.
-4. Is an Arcjet outage unacceptable? Every helper defaults to
-   `onGuardError: "deny"`. Ask explicitly about inbound screening before
-   `agent.invoke`: failing closed there means the agent does not run for
-   the duration of the outage, so `"allow"` is a routine and legitimate
-   choice at that one call site.
+4. Is an Arcjet outage unacceptable for inbound screening? Core
+   `guard()` returns `DENY`+`ERROR` when a check cannot run — gate on
+   `conclusion === "DENY"`. To keep the agent running during an outage,
+   proceed when `decision.reason === "ERROR"` (still block other denials).
+   Wrapper `onGuardError: "allow"` applies to helpers only, not core
+   inbound `guard()`.
 
 ## The six things readers get wrong
 
@@ -278,7 +281,7 @@ if (decision.conclusion === "DENY") {
   throw new Error("message blocked");
 }
 if (decision.hasFailedOpen()) {
-  throw new Error("inbound screening failed open");
+  throw new Error("inbound screening unavailable");
 }
 
 await agent.invoke(
