@@ -3004,9 +3004,12 @@ const phiSensitiveInfoTypes: ReadonlySet<string> = new Set([
  * `@arcjet/sensitive-info-rampart`), so listing one without a `backend` (and
  * without a custom `detect` function) is a configuration error.
  *
- * This is `ArcjetSensitiveInfoType` minus the four natively-detected types
- * (`EMAIL`, `PHONE_NUMBER`, `IP_ADDRESS`, `CREDIT_CARD_NUMBER`); keep it in sync
- * with that union in `@arcjet/protocol`.
+ * This is `ArcjetSensitiveInfoType` minus the four natively-detected PII types
+ * (`EMAIL`, `PHONE_NUMBER`, `IP_ADDRESS`, `CREDIT_CARD_NUMBER`) and minus the
+ * five PHI types (`MEDICAL_RECORD_NUMBER`, `HEALTH_PLAN_BENEFICIARY_NUMBER`,
+ * `LICENSE_PLATE_NUMBER`, `VEHICLE_IDENTIFICATION_NUMBER`, `DEVICE_IDENTIFIER`),
+ * which the default backend detects natively when listed in `deny`. Do not add
+ * PHI names here; keep it in sync with that union in `@arcjet/protocol`.
  */
 const backendOnlySensitiveInfoTypes: ReadonlySet<string> = new Set([
   "GIVEN_NAME",

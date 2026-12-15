@@ -19,7 +19,11 @@ import {
   GuardRuleType,
   GuardStringMatchOperator,
   GuardLocalPolicyProjectionSchema,
+  GuardLocalSensitiveInfoRuleSchema,
+  type GuardLocalSensitiveInfoRule,
+  type ResultLocalSensitiveInfo,
   GuardPolicyLookupStatus,
+  EntityListSchema,
   ResultStringConstraintSchema,
   ResultStringListMembershipSchema,
 } from "./proto/proto/decide/v2/decide_pb.js";
@@ -330,4 +334,68 @@ test("string-list membership results expose exact match evidence", () => {
   assert.equal(result?.reason, "INPUT_CONSTRAINT");
   assert.equal(result?.type, "STRING_LIST_MEMBERSHIP");
   if (result?.type === "STRING_LIST_MEMBERSHIP") assert.equal(result.matched, false);
+});
+
+async function prepareSensitiveInfo(
+  entityFilter: GuardLocalSensitiveInfoRule["entityFilter"],
+  text: string,
+): Promise<ResultLocalSensitiveInfo | undefined> {
+  const runtime = new RemotePolicyRuntime("key", "agent", () =>
+    Promise.resolve(
+      create(GetGuardPolicyResponseSchema, {
+        status: GuardPolicyLookupStatus.AVAILABLE,
+        policy: create(GuardLocalPolicyProjectionSchema, {
+          policyId: "policy-1",
+          revision: "revision-1",
+          label: "email.sent",
+          sensitiveInfoRules: [
+            create(GuardLocalSensitiveInfoRuleSchema, {
+              ruleId: "rule-1",
+              inputName: "body",
+              mode: GuardRuleMode.LIVE,
+              entityFilter,
+            }),
+          ],
+        }),
+      }),
+    ),
+  );
+  const prepared = await runtime.prepare(
+    "email.sent",
+    { body: policyInput.local.string(text) },
+    new AbortController().signal,
+  );
+  const result = prepared.results[0]?.result;
+  assert.equal(result?.case, "localSensitiveInfo");
+  return result?.case === "localSensitiveInfo" ? result.value : undefined;
+}
+
+test("a projected allow list with a PHI name behaves like the list without it", async () => {
+  const text = "MRN: 00482913 person@example.com";
+  const withPhi = await prepareSensitiveInfo(
+    {
+      case: "entitiesAllow",
+      value: create(EntityListSchema, { entities: ["MEDICAL_RECORD_NUMBER", "EMAIL"] }),
+    },
+    text,
+  );
+  const without = await prepareSensitiveInfo(
+    { case: "entitiesAllow", value: create(EntityListSchema, { entities: ["EMAIL"] }) },
+    text,
+  );
+  assert.equal(withPhi?.conclusion, without?.conclusion);
+  assert.deepEqual(withPhi?.detectedEntityTypes, without?.detectedEntityTypes);
+  assert.equal(withPhi?.detectedEntityTypes.includes("MEDICAL_RECORD_NUMBER"), false);
+});
+
+test("a projected deny list of only PHI names does not run PHI locally", async () => {
+  const result = await prepareSensitiveInfo(
+    {
+      case: "entitiesDeny",
+      value: create(EntityListSchema, { entities: ["MEDICAL_RECORD_NUMBER"] }),
+    },
+    "MRN: 00482913",
+  );
+  assert.equal(result?.detectedEntityTypes.includes("MEDICAL_RECORD_NUMBER"), false);
+  assert.equal(result?.conclusion, GuardConclusion.ALLOW);
 });

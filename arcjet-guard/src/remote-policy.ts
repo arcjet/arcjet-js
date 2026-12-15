@@ -2,6 +2,7 @@ import { create } from "@bufbuild/protobuf";
 
 import {
   isSensitiveInfoEntityType,
+  phiEntityTypes,
   ruleToProto,
   type SensitiveInfoLimitLogger,
 } from "./convert.ts";
@@ -27,7 +28,11 @@ import {
   type GuardPolicyServerInput,
 } from "./proto/proto/decide/v2/decide_pb.js";
 import { localDetectSensitiveInfo } from "./rules.ts";
-import type { LocalDetectSensitiveInfoConfig, SensitiveInfoBackend } from "./types.ts";
+import type {
+  LocalDetectSensitiveInfoConfig,
+  SensitiveInfoBackend,
+  SensitiveInfoEntityType,
+} from "./types.ts";
 
 /**
  * Capability tokens sent to the server so it knows this SDK can evaluate remote
@@ -329,7 +334,13 @@ function sensitiveInfoConfig(
 ): LocalDetectSensitiveInfoConfig {
   // Policy entity names share the SDK's documented entity vocabulary and are
   // validated by the server-side policy compiler before projection.
-  const entities = filter.value?.entities.filter(isSensitiveInfoEntityType) ?? [];
+  // PHI names are dropped: they run only on the server, so an SDK-local
+  // detector must not list them (an allow entry would be a config error).
+  const entities =
+    filter.value?.entities.filter(
+      (entity): entity is SensitiveInfoEntityType =>
+        isSensitiveInfoEntityType(entity) && !phiEntityTypes.has(entity),
+    ) ?? [];
   if (filter.case === "entitiesAllow") {
     return { allow: entities, ...(backend === undefined ? {} : { backend }) };
   }
