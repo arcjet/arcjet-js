@@ -67,7 +67,19 @@ export type NativeSensitiveInfoEntityType =
   | "EMAIL"
   | "PHONE_NUMBER"
   | "IP_ADDRESS"
-  | "CREDIT_CARD_NUMBER";
+  | "CREDIT_CARD_NUMBER"
+  | PhiSensitiveInfoEntityType;
+
+/**
+ * The PHI entity types. The default backend detects them, but only when they
+ * are listed in `deny`: they cannot be listed in `allow`.
+ */
+export type PhiSensitiveInfoEntityType =
+  | "MEDICAL_RECORD_NUMBER"
+  | "HEALTH_PLAN_BENEFICIARY_NUMBER"
+  | "LICENSE_PLATE_NUMBER"
+  | "VEHICLE_IDENTIFICATION_NUMBER"
+  | "DEVICE_IDENTIFIER";
 
 /**
  * Sensitive information entity types.
@@ -81,6 +93,16 @@ export type NativeSensitiveInfoEntityType =
  * - `"PHONE_NUMBER"` — Phone numbers
  * - `"IP_ADDRESS"` — IPv4 and IPv6 addresses
  * - `"CREDIT_CARD_NUMBER"` — Credit/debit card numbers
+ *
+ * The following PHI types are also detected natively, but only when listed in
+ * `deny`. Listing one in `allow` is a configuration error, because the PHI
+ * rules never run for an allowlist:
+ *
+ * - `"MEDICAL_RECORD_NUMBER"` — Medical record numbers
+ * - `"HEALTH_PLAN_BENEFICIARY_NUMBER"` — Health plan beneficiary numbers
+ * - `"LICENSE_PLATE_NUMBER"` — Vehicle license plate numbers
+ * - `"VEHICLE_IDENTIFICATION_NUMBER"` — Vehicle identification numbers (VINs)
+ * - `"DEVICE_IDENTIFIER"` — Device identifiers
  *
  * The remaining types are detected only when a {@link SensitiveInfoBackend}
  * that supports them is configured via
@@ -1448,7 +1470,9 @@ export type LocalDetectSensitiveInfoConfig =
   // Without one, only what the bundled WASM analyzer detects. Listing any other
   // type here is a rule that can never match, so it is rejected at compile time
   // instead of throwing at module load.
-  | (LocalDetectSensitiveInfoConfigAllow<NativeSensitiveInfoEntityType> & {
+  | (LocalDetectSensitiveInfoConfigAllow<
+      Exclude<NativeSensitiveInfoEntityType, PhiSensitiveInfoEntityType>
+    > & {
       backend?: never;
     })
   | (LocalDetectSensitiveInfoConfigDeny<NativeSensitiveInfoEntityType> & {

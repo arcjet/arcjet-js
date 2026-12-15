@@ -107,12 +107,32 @@ export const nativeEntityTypes: ReadonlySet<SensitiveInfoEntityType> = new Set([
   "PHONE_NUMBER",
   "IP_ADDRESS",
   "CREDIT_CARD_NUMBER",
+  "MEDICAL_RECORD_NUMBER",
+  "HEALTH_PLAN_BENEFICIARY_NUMBER",
+  "LICENSE_PLATE_NUMBER",
+  "VEHICLE_IDENTIFICATION_NUMBER",
+  "DEVICE_IDENTIFIER",
+]);
+
+/**
+ * The PHI subset of {@linkcode nativeEntityTypes}: detected natively, but only
+ * when listed in `deny`.
+ *
+ * @internal
+ */
+export const phiEntityTypes: ReadonlySet<SensitiveInfoEntityType> = new Set([
+  "MEDICAL_RECORD_NUMBER",
+  "HEALTH_PLAN_BENEFICIARY_NUMBER",
+  "LICENSE_PLATE_NUMBER",
+  "VEHICLE_IDENTIFICATION_NUMBER",
+  "DEVICE_IDENTIFIER",
 ]);
 
 /**
  * Convert an SDK entity type string to an analyze entity tag.
  *
- * The four types the WebAssembly engine understands map to their native tag;
+ * The types the WebAssembly engine understands (the four PII types and the PHI
+ * types) map to their native tag;
  * every other {@link SensitiveInfoEntityType} (detected only by an alternative
  * {@link SensitiveInfoBackend}) is carried as `{ tag: "custom", val }`. This is
  * the inverse of {@link entityToString}.
@@ -125,6 +145,11 @@ function stringToEntity(s: SensitiveInfoEntityType): SensitiveInfoEntity {
   if (s === "PHONE_NUMBER") return { tag: "phone-number" };
   if (s === "IP_ADDRESS") return { tag: "ip-address" };
   if (s === "CREDIT_CARD_NUMBER") return { tag: "credit-card-number" };
+  if (s === "MEDICAL_RECORD_NUMBER") return { tag: "medical-record-number" };
+  if (s === "HEALTH_PLAN_BENEFICIARY_NUMBER") return { tag: "health-plan-beneficiary-number" };
+  if (s === "LICENSE_PLATE_NUMBER") return { tag: "license-plate-number" };
+  if (s === "VEHICLE_IDENTIFICATION_NUMBER") return { tag: "vehicle-identification-number" };
+  if (s === "DEVICE_IDENTIFIER") return { tag: "device-identifier" };
   // Every other declared type (detected only by an alternative backend such as
   // `@arcjet/sensitive-info-rampart`) is carried as `{ tag: "custom", val }`.
   return { tag: "custom", val: s };
@@ -144,6 +169,11 @@ const knownEntityTypes = new Set<string>([
   "PHONE_NUMBER",
   "IP_ADDRESS",
   "CREDIT_CARD_NUMBER",
+  "MEDICAL_RECORD_NUMBER",
+  "HEALTH_PLAN_BENEFICIARY_NUMBER",
+  "LICENSE_PLATE_NUMBER",
+  "VEHICLE_IDENTIFICATION_NUMBER",
+  "DEVICE_IDENTIFIER",
   "GIVEN_NAME",
   "SURNAME",
   "SSN",
@@ -189,14 +219,15 @@ function entityToString(e: SensitiveInfoEntity): SensitiveInfoEntityType | undef
       // caller.
       return isSensitiveInfoEntityType(e.val) ? e.val : undefined;
     case "medical-record-number":
+      return "MEDICAL_RECORD_NUMBER";
     case "health-plan-beneficiary-number":
+      return "HEALTH_PLAN_BENEFICIARY_NUMBER";
     case "license-plate-number":
+      return "LICENSE_PLATE_NUMBER";
     case "vehicle-identification-number":
+      return "VEHICLE_IDENTIFICATION_NUMBER";
     case "device-identifier":
-      // PHI tags (such as `medical-record-number`) are not part of the declared
-      // {@link SensitiveInfoEntityType} union: Guard never lists them for local
-      // detection, so drop them rather than invent a type.
-      return undefined;
+      return "DEVICE_IDENTIFIER";
   }
 }
 

@@ -102,6 +102,35 @@ export function normalizeLabel(label: string): ArcjetSensitiveInfoType | undefin
 }
 
 /**
+ * The PHI types and their analyze tags. Single source for the PHI mapping in
+ * both directions, and for {@linkcode phiEntityTypes}.
+ */
+const phiEntityTags = {
+  MEDICAL_RECORD_NUMBER: "medical-record-number",
+  HEALTH_PLAN_BENEFICIARY_NUMBER: "health-plan-beneficiary-number",
+  LICENSE_PLATE_NUMBER: "license-plate-number",
+  VEHICLE_IDENTIFICATION_NUMBER: "vehicle-identification-number",
+  DEVICE_IDENTIFIER: "device-identifier",
+} as const;
+
+type PhiEntityType = keyof typeof phiEntityTags;
+
+/**
+ * The PHI types, which `@arcjet/analyze` detects only for a `deny` list.
+ *
+ * @internal
+ */
+export const phiEntityTypes: ReadonlySet<string> = new Set(Object.keys(phiEntityTags));
+
+function isPhiEntityType(type: string): type is PhiEntityType {
+  return phiEntityTypes.has(type);
+}
+
+const phiEntityTypeByTag = new Map<string, PhiEntityType>(
+  Object.entries(phiEntityTags).map(([type, tag]) => [tag, type as PhiEntityType]),
+);
+
+/**
  * Convert an Arcjet sensitive info type to the analyze-wasm tagged union used in
  * detection results.
  *
@@ -126,17 +155,8 @@ export function toAnalyzeEntity(type: ArcjetSensitiveInfoType): SensitiveInfoEnt
       return { tag: "ip-address" };
     case "CREDIT_CARD_NUMBER":
       return { tag: "credit-card-number" };
-    case "MEDICAL_RECORD_NUMBER":
-      return { tag: "medical-record-number" };
-    case "HEALTH_PLAN_BENEFICIARY_NUMBER":
-      return { tag: "health-plan-beneficiary-number" };
-    case "LICENSE_PLATE_NUMBER":
-      return { tag: "license-plate-number" };
-    case "VEHICLE_IDENTIFICATION_NUMBER":
-      return { tag: "vehicle-identification-number" };
-    case "DEVICE_IDENTIFIER":
-      return { tag: "device-identifier" };
     default:
+      if (isPhiEntityType(type)) return { tag: phiEntityTags[type] };
       return { tag: "custom", val: type };
   }
 }
@@ -154,10 +174,7 @@ export function fromAnalyzeEntity(entity: SensitiveInfoEntity): ArcjetSensitiveI
   if (entity.tag === "phone-number") return "PHONE_NUMBER";
   if (entity.tag === "ip-address") return "IP_ADDRESS";
   if (entity.tag === "credit-card-number") return "CREDIT_CARD_NUMBER";
-  if (entity.tag === "medical-record-number") return "MEDICAL_RECORD_NUMBER";
-  if (entity.tag === "health-plan-beneficiary-number") return "HEALTH_PLAN_BENEFICIARY_NUMBER";
-  if (entity.tag === "license-plate-number") return "LICENSE_PLATE_NUMBER";
-  if (entity.tag === "vehicle-identification-number") return "VEHICLE_IDENTIFICATION_NUMBER";
-  if (entity.tag === "device-identifier") return "DEVICE_IDENTIFIER";
-  return entity.val as ArcjetSensitiveInfoType;
+  if (entity.tag === "custom") return entity.val as ArcjetSensitiveInfoType;
+  // The remaining tags are the PHI ones.
+  return phiEntityTypeByTag.get(entity.tag) as ArcjetSensitiveInfoType;
 }

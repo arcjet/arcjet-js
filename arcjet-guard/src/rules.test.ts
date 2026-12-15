@@ -377,6 +377,34 @@ describe("localDetectSensitiveInfo", () => {
     );
   });
 
+  test("accepts a PHI type in deny without a backend", () => {
+    assert.doesNotThrow(() => localDetectSensitiveInfo({ deny: ["MEDICAL_RECORD_NUMBER"] }));
+  });
+
+  test("throws when a PHI type is listed in allow, with or without a backend", () => {
+    const backend: SensitiveInfoBackend = {
+      detect() {
+        return Promise.resolve({ allowed: [], denied: [] });
+      },
+    };
+    assert.throws(
+      () => localDetectSensitiveInfo(unnarrowed({ allow: ["MEDICAL_RECORD_NUMBER"] })),
+      /config error: "MEDICAL_RECORD_NUMBER" is a PHI type and can only be listed in `deny`\./,
+    );
+    assert.throws(
+      () =>
+        localDetectSensitiveInfo(unnarrowed({ allow: ["EMAIL", "DEVICE_IDENTIFIER"], backend })),
+      /config error: "DEVICE_IDENTIFIER" is a PHI type and can only be listed in `deny`\./,
+    );
+    assert.throws(
+      () =>
+        localDetectSensitiveInfo(
+          unnarrowed({ allow: ["LICENSE_PLATE_NUMBER", "DEVICE_IDENTIFIER"] }),
+        ),
+      /"LICENSE_PLATE_NUMBER", "DEVICE_IDENTIFIER" are PHI types and can only be listed in `deny`\./,
+    );
+  });
+
   test("accepts a non-native entity type when a backend is configured", () => {
     const backend: SensitiveInfoBackend = {
       detect() {
@@ -841,6 +869,11 @@ test("the entity type narrows to the native set when no backend is configured", 
   // @ts-expect-error -- same rule applies to the allowlist form.
   const allowNeedsBackend: LocalDetectSensitiveInfoConfig = { allow: ["GIVEN_NAME"] };
 
-  void [native, withBackend, denyNeedsBackend, allowNeedsBackend];
+  const phiDeny: LocalDetectSensitiveInfoConfig = { deny: ["MEDICAL_RECORD_NUMBER"] };
+
+  // @ts-expect-error -- PHI types can only be listed in `deny`.
+  const phiAllow: LocalDetectSensitiveInfoConfig = { allow: ["MEDICAL_RECORD_NUMBER"] };
+
+  void [native, withBackend, denyNeedsBackend, allowNeedsBackend, phiDeny, phiAllow];
   assert.ok(true);
 });

@@ -8,7 +8,7 @@
  * @packageDocumentation
  */
 
-import { nativeEntityTypes } from "./convert.ts";
+import { nativeEntityTypes, phiEntityTypes } from "./convert.ts";
 import { symbolArcjetInternal } from "./symbol.ts";
 import type {
   ArcjetMetadata,
@@ -536,12 +536,26 @@ export const experimental_moderateContent: typeof moderateContent = moderateCont
  *
  * A configured {@link SensitiveInfoBackend} is trusted to detect whatever it
  * declares support for, so this only checks the default (bundled WASM) backend,
- * which detects `EMAIL`, `PHONE_NUMBER`, `IP_ADDRESS`, and `CREDIT_CARD_NUMBER`.
+ * which detects `EMAIL`, `PHONE_NUMBER`, `IP_ADDRESS`, and `CREDIT_CARD_NUMBER`,
+ * and the PHI types in `deny`.
  * Listing any other {@link SensitiveInfoEntityType} without a `backend` that
  * supports it (such as `@arcjet/sensitive-info-rampart`) can never match, so we
  * surface it as a configuration error rather than silently doing nothing.
  */
 function validateSensitiveInfoBackendSupport(config: LocalDetectSensitiveInfoConfig): void {
+  // The PHI rules only run for a `deny` list, so a PHI type in `allow` would
+  // silently never match, whatever the backend.
+  const phiInAllow = [...new Set(config.allow ?? [])].filter((entity) =>
+    phiEntityTypes.has(entity),
+  );
+  if (phiInAllow.length > 0) {
+    const list = phiInAllow.map((entity) => `"${entity}"`).join(", ");
+    throw new Error(
+      `\`localDetectSensitiveInfo\` config error: ${list} ${phiInAllow.length === 1 ? "is a PHI type" : "are PHI types"} ` +
+        "and can only be listed in `deny`.",
+    );
+  }
+
   // A configured backend handles its own supported entity types.
   if (config.backend !== undefined) {
     return;

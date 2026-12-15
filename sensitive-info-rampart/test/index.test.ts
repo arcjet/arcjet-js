@@ -34,6 +34,8 @@ function toTagged(type: string) {
       return { tag: "ip-address" } as const;
     case "CREDIT_CARD_NUMBER":
       return { tag: "credit-card-number" } as const;
+    case "MEDICAL_RECORD_NUMBER":
+      return { tag: "medical-record-number" } as const;
     default:
       return { tag: "custom", val: type } as const;
   }
@@ -482,4 +484,55 @@ test("a scanner that rejects with no reason still makes the scan incomplete", as
       error.name === "SensitiveInfoIncompleteScanError" &&
       (error as { denied?: unknown[] }).denied?.length === 0,
   );
+});
+
+test("a PHI type in the deny list is detected alongside the model's spans", async function () {
+  const { context } = fakeContext();
+  const value = "Jane MRN: 00482913";
+  const backend = rampart({
+    recognizers: [],
+    runModel: stubModel([{ start: 0, end: 4, type: "GIVEN_NAME" }]),
+  });
+
+  const result = await backend.detect(
+    context,
+    value,
+    denyEntities(["GIVEN_NAME", "MEDICAL_RECORD_NUMBER"]),
+  );
+
+  const mrn = result.denied.filter(
+    (entity) => entity.identifiedType.tag === "medical-record-number",
+  );
+  assert.equal(mrn.length, 1);
+  assert.equal(value.slice(mrn[0].start, mrn[0].end), "00482913");
+  assert.ok(
+    result.denied.some(
+      (entity) =>
+        entity.identifiedType.tag === "custom" && entity.identifiedType.val === "GIVEN_NAME",
+    ),
+  );
+});
+
+test("a PHI type in an allow list is never detected", async function () {
+  const { context } = fakeContext();
+  const backend = rampart({ recognizers: [], runModel: stubModel([]) });
+
+  const result = await backend.detect(context, "Jane MRN: 00482913", allowEntities(["EMAIL"]));
+
+  for (const entity of [...result.allowed, ...result.denied]) {
+    assert.notEqual(entity.identifiedType.tag, "medical-record-number");
+  }
+});
+
+test("a PHI value the model also labels is reported once", async function () {
+  const { context } = fakeContext();
+  const value = "MRN: 00482913";
+  const backend = rampart({
+    recognizers: [],
+    runModel: stubModel([{ start: 5, end: 13, type: "MEDICAL_RECORD_NUMBER" }]),
+  });
+
+  const result = await backend.detect(context, value, denyEntities(["MEDICAL_RECORD_NUMBER"]));
+
+  assert.equal(result.denied.length, 1);
 });

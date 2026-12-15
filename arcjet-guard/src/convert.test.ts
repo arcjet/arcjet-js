@@ -726,6 +726,43 @@ describe("ruleToProto", () => {
     }
   });
 
+  test("sensitive info WASM denies a PHI type in the deny list and reports its name", async () => {
+    const value = "MRN: 00482913";
+    const proto = await ruleToProto(
+      localDetectSensitiveInfo({ deny: ["MEDICAL_RECORD_NUMBER"] })(value),
+    );
+
+    assert.equal(proto.rule?.rule.case, "localSensitiveInfo");
+    if (proto.rule?.rule.case === "localSensitiveInfo") {
+      assert.deepEqual(proto.rule.rule.value.configEntityFilter.value?.entities, [
+        "MEDICAL_RECORD_NUMBER",
+      ]);
+      assert.equal(proto.rule.rule.value.localResult.case, "resultComputed");
+      if (proto.rule.rule.value.localResult.case === "resultComputed") {
+        const result = proto.rule.rule.value.localResult.value;
+        assert.equal(result.conclusion, GuardConclusion.DENY);
+        assert.equal(result.detected, true);
+        assert.deepEqual(result.detectedEntityTypes, ["MEDICAL_RECORD_NUMBER"]);
+        assert.equal(result.detectedEntities.length, 1);
+        const [entity] = result.detectedEntities;
+        assert.equal(value.slice(entity.start, entity.end), "00482913");
+      }
+    }
+  });
+
+  test("sensitive info WASM allows PHI text when only another type is denied", async () => {
+    const proto = await ruleToProto(localDetectSensitiveInfo({ deny: ["EMAIL"] })("MRN: 00482913"));
+
+    if (
+      proto.rule?.rule.case === "localSensitiveInfo" &&
+      proto.rule.rule.value.localResult.case === "resultComputed"
+    ) {
+      assert.equal(proto.rule.rule.value.localResult.value.conclusion, GuardConclusion.ALLOW);
+    } else {
+      assert.fail("expected a computed local result");
+    }
+  });
+
   test("sensitive info WASM denies when entity is in deny list", async () => {
     const rule = localDetectSensitiveInfo({ deny: ["EMAIL"] });
     const input = rule("my email is foo@bar.com");

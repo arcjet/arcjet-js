@@ -11,7 +11,7 @@ import type {
   SensitiveInfoBackendOptions,
 } from "arcjet";
 
-import { fromAnalyzeEntity, toAnalyzeEntity } from "./entities.js";
+import { fromAnalyzeEntity, phiEntityTypes, toAnalyzeEntity } from "./entities.js";
 import { createModelRunner } from "./model.js";
 import type { ModelOptions, ModelRunner } from "./model.js";
 import { defaultRecognizers, runRecognizers } from "./recognizers.js";
@@ -140,6 +140,43 @@ async function detectCardNumbers(
   return result.denied
     .filter((entity) => entity.identifiedType.tag === "credit-card-number")
     .map((entity) => ({ start: entity.start, end: entity.end, type: "CREDIT_CARD_NUMBER" }));
+}
+
+/**
+ * Find PHI with the PHI rules in `@arcjet/analyze`.
+ *
+ * Those rules run only for a `deny` list that names a PHI type, so this is
+ * called only then, with the PHI types the list names.
+ *
+ * @param context
+ *   Backend context.
+ * @param value
+ *   Text to scan.
+ * @param types
+ *   PHI types to detect, such as `"MEDICAL_RECORD_NUMBER"`.
+ * @returns
+ *   PHI spans, in UTF-16 code units.
+ */
+async function detectPhi(
+  context: SensitiveInfoBackendContext,
+  value: string,
+  types: ReadonlyArray<string>,
+): Promise<DetectedSpan[]> {
+  const wanted = new Set<string>(types);
+  const result = await detectSensitiveInfo(
+    { log: context.log, characteristics: [] },
+    value,
+    { tag: "deny", val: types.map((type) => toAnalyzeEntity(type as ArcjetSensitiveInfoType)) },
+    1,
+  );
+  const spans: DetectedSpan[] = [];
+  for (const entity of result.denied) {
+    // The tokenizer also reports a PHI value's digits as a phone number, so
+    // keep only the PHI types asked for.
+    const type = fromAnalyzeEntity(entity.identifiedType);
+    if (wanted.has(type)) spans.push({ start: entity.start, end: entity.end, type });
+  }
+  return spans;
 }
 
 /**
@@ -291,15 +328,25 @@ export function rampart(options: RampartOptions = {}): SensitiveInfoBackend {
       // what the others found.
       // Each recognizer is settled on its own too, so one that throws keeps
       // what the others found; their spans keep the recognizers' order.
-      const [modelScan, cardScan, ...recognizerScans] = await Promise.all([
+      // PHI rules run only when the deny list names a PHI type; an allow list
+      // never runs them.
+      const phiTypes =
+        entities.tag === "deny"
+          ? [...new Set(entities.val.map(fromAnalyzeEntity))].filter((type) =>
+              phiEntityTypes.has(type),
+            )
+          : [];
+      const [modelScan, cardScan, phiScan, ...recognizerScans] = await Promise.all([
         settle(() => runModel(value)),
         settle(() => detectCardNumbers(context, value)),
+        settle(() => (phiTypes.length > 0 ? detectPhi(context, value, phiTypes) : [])),
         ...recognizers.map((recognizer) => settle(() => runRecognizers(value, [recognizer]))),
       ]);
       const modelSpans = spansOf(modelScan);
       const cardSpans = spansOf(cardScan);
+      const phiSpans = spansOf(phiScan);
       const recognizerSpans = recognizerScans.flatMap(spansOf);
-      const failed = [modelScan, cardScan, ...recognizerScans].find((scan) => !scan.ok);
+      const failed = [modelScan, cardScan, phiScan, ...recognizerScans].find((scan) => !scan.ok);
 
       // Card numbers come from Arcjet's card detection alone, the same
       // definition the default backend and the server use, so the model's own
@@ -312,6 +359,9 @@ export function rampart(options: RampartOptions = {}): SensitiveInfoBackend {
       const merged = [
         ...cardSpans,
         ...mergeSpans([
+          // PHI rules are deterministic and validated, so they win over the
+          // model on the same text.
+          phiSpans,
           recognizerSpans.filter((span) => span.type !== "CREDIT_CARD_NUMBER" && !withinCard(span)),
           modelSpans.filter((span) => span.type !== "CREDIT_CARD_NUMBER" && !withinCard(span)),
         ]),
