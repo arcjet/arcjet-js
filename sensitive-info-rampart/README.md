@@ -166,8 +166,27 @@ Rampart suits typical request fields. If your app accepts longer text, raise
 `maxInputChars` to fit it when the extra latency fits your budget, or send the
 text as a `SERVER` input to the server-side sensitive information detector in
 an [agent guard policy][remote-policies], which screens values up to about
-100 KB. Only the server-side detector detects the [PHI types][phi], such as
-medical record numbers, so screen PHI with a server input.
+100 KB.
+
+The JavaScript SDK also detects five [PHI types][phi] locally, with no call to
+Arcjet: `MEDICAL_RECORD_NUMBER`, `HEALTH_PLAN_BENEFICIARY_NUMBER`,
+`LICENSE_PLATE_NUMBER`, `VEHICLE_IDENTIFICATION_NUMBER`, and
+`DEVICE_IDENTIFIER`. The `rampart()` backend forwards them to the same rules
+that the server uses. Detection is opt-in. It runs only when `deny` names a PHI
+type, and listing a PHI type in `allow` throws an error. Rampart's model
+doesn't detect these types. The rules read the label next to a value, such as
+`MRN:` or `Member ID:`, or the value's format, such as a VIN or an IMEI.
+
+```ts
+sensitiveInfo({
+  mode: "LIVE",
+  deny: ["MEDICAL_RECORD_NUMBER", "HEALTH_PLAN_BENEFICIARY_NUMBER", "EMAIL"],
+  backend: rampart(),
+});
+```
+
+The Python and Go SDKs don't detect the PHI types locally. Use the server-side
+detector for them.
 
 The server-side detector allows up to 3 seconds to screen a value over 2 KB,
 and a live rule fails closed if the scan doesn't finish. Pass `timeoutSeconds`
