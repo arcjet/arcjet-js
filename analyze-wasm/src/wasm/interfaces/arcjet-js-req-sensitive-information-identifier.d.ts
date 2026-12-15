@@ -1,7 +1,7 @@
 export namespace ArcjetJsReqSensitiveInformationIdentifier {
   export function detect(tokens: Array<string>): Array<SensitiveInfoEntity | undefined>;
 }
-export type SensitiveInfoEntity = SensitiveInfoEntityEmail | SensitiveInfoEntityPhoneNumber | SensitiveInfoEntityIpAddress | SensitiveInfoEntityCreditCardNumber | SensitiveInfoEntityCustom;
+export type SensitiveInfoEntity = SensitiveInfoEntityEmail | SensitiveInfoEntityPhoneNumber | SensitiveInfoEntityIpAddress | SensitiveInfoEntityCreditCardNumber | SensitiveInfoEntityCustom | SensitiveInfoEntityMedicalRecordNumber | SensitiveInfoEntityHealthPlanBeneficiaryNumber | SensitiveInfoEntityLicensePlateNumber | SensitiveInfoEntityVehicleIdentificationNumber | SensitiveInfoEntityDeviceIdentifier;
 export interface SensitiveInfoEntityEmail {
   tag: 'email',
 }
@@ -17,4 +17,19 @@ export interface SensitiveInfoEntityCreditCardNumber {
 export interface SensitiveInfoEntityCustom {
   tag: 'custom',
   val: string,
+}
+export interface SensitiveInfoEntityMedicalRecordNumber {
+  tag: 'medical-record-number',
+}
+export interface SensitiveInfoEntityHealthPlanBeneficiaryNumber {
+  tag: 'health-plan-beneficiary-number',
+}
+export interface SensitiveInfoEntityLicensePlateNumber {
+  tag: 'license-plate-number',
+}
+export interface SensitiveInfoEntityVehicleIdentificationNumber {
+  tag: 'vehicle-identification-number',
+}
+export interface SensitiveInfoEntityDeviceIdentifier {
+  tag: 'device-identifier',
 }

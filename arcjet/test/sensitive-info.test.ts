@@ -1508,3 +1508,139 @@ function createMockLogger() {
     error: mock.fn(),
   };
 }
+
+function run(rule: ReturnType<typeof sensitiveInfo>[0], body: string) {
+  return rule.protect(
+    {
+      key: "test-key",
+      fingerprint: "test-fingerprint",
+      runtime: "test",
+      log: createMockLogger(),
+      characteristics: [],
+      cache: new MemoryCache<ArcjetCacheEntry>(),
+      getBody: () => Promise.resolve(body),
+    },
+    {
+      ip: "172.100.1.1",
+      method: "GET",
+      protocol: "http:",
+      host: "example.com",
+      path: "/",
+      headers: new Headers(),
+      cookies: "",
+      query: "",
+      extra: {},
+    },
+  );
+}
+
+describe("Primitive > sensitiveInfo > PHI types", () => {
+  const phiTypes = [
+    "MEDICAL_RECORD_NUMBER",
+    "HEALTH_PLAN_BENEFICIARY_NUMBER",
+    "LICENSE_PLATE_NUMBER",
+    "VEHICLE_IDENTIFICATION_NUMBER",
+    "DEVICE_IDENTIFIER",
+  ];
+
+  test("denies a medical record number listed in `deny`", async () => {
+    const [rule] = sensitiveInfo({ mode: "LIVE", deny: ["MEDICAL_RECORD_NUMBER"] });
+    const result = await run(rule, "MRN: 00482913");
+    assert.equal(result.conclusion, "DENY");
+    assert.ok(result.reason instanceof ArcjetSensitiveInfoReason);
+    assert.deepEqual(result.reason.denied, [
+      { start: 5, end: 13, identifiedType: "MEDICAL_RECORD_NUMBER" },
+    ]);
+  });
+
+  test("reports spans as string indices after non-ASCII text", async () => {
+    const body = "\u{1F642} MRN: 00482913";
+    const [rule] = sensitiveInfo({ mode: "LIVE", deny: ["MEDICAL_RECORD_NUMBER"] });
+    const result = await run(rule, body);
+    assert.equal(result.conclusion, "DENY");
+    assert.ok(result.reason instanceof ArcjetSensitiveInfoReason);
+    assert.equal(result.reason.denied.length, 1);
+    const { start, end } = result.reason.denied[0];
+    assert.equal(body.slice(start, end), "00482913");
+  });
+
+  test("denies each of the other PHI types", async () => {
+    const cases: Array<[string, string, string]> = [
+      ["HEALTH_PLAN_BENEFICIARY_NUMBER", "MBI:1EG4-TE5-MK73", "1EG4-TE5-MK73"],
+      ["LICENSE_PLATE_NUMBER", "License plate: 7ABC123", "7ABC123"],
+      ["VEHICLE_IDENTIFICATION_NUMBER", "VIN: 1HGCM82633A004352", "1HGCM82633A004352"],
+      ["DEVICE_IDENTIFIER", "MAC: 00:1A:2B:3C:4D:5E", "00:1A:2B:3C:4D:5E"],
+    ];
+    for (const [type, body, value] of cases) {
+      const [rule] = sensitiveInfo({ mode: "LIVE", deny: [type as "DEVICE_IDENTIFIER"] });
+      const result = await run(rule, body);
+      assert.equal(result.conclusion, "DENY", type);
+      assert.ok(result.reason instanceof ArcjetSensitiveInfoReason);
+      const found = result.reason.denied.filter((entity) => entity.identifiedType === type);
+      assert.equal(found.length, 1, type);
+      assert.equal(body.slice(found[0].start, found[0].end), value, type);
+    }
+  });
+
+  test("allows text with a PHI value when the allow list covers its other entities", async () => {
+    // The tokenizer also reports the digits of an MRN as a phone number, so
+    // `PHONE_NUMBER` is allowed too; the PHI rules themselves never run.
+    const [rule] = sensitiveInfo({ mode: "LIVE", allow: ["EMAIL", "PHONE_NUMBER"] });
+    const result = await run(rule, "MRN: 00482913");
+    assert.equal(result.conclusion, "ALLOW");
+    assert.ok(result.reason instanceof ArcjetSensitiveInfoReason);
+    for (const entity of [...result.reason.allowed, ...result.reason.denied]) {
+      assert.ok(!phiTypes.includes(entity.identifiedType), entity.identifiedType);
+    }
+  });
+
+  test("throws when a PHI type is listed in `allow`", () => {
+    assert.throws(
+      () => sensitiveInfo({ allow: ["MEDICAL_RECORD_NUMBER"] }),
+      new Error(
+        '`sensitiveInfo` options error: "MEDICAL_RECORD_NUMBER" is a PHI type and can only be listed in `deny`.',
+      ),
+    );
+    assert.throws(
+      () => sensitiveInfo({ allow: ["EMAIL", "MEDICAL_RECORD_NUMBER", "DEVICE_IDENTIFIER"] }),
+      new Error(
+        '`sensitiveInfo` options error: "MEDICAL_RECORD_NUMBER", "DEVICE_IDENTIFIER" are PHI types and can only be listed in `deny`.',
+      ),
+    );
+  });
+
+  test("throws for a PHI type in `allow` even with a backend or `detect`", () => {
+    assert.throws(
+      () =>
+        sensitiveInfo({
+          allow: ["DEVICE_IDENTIFIER"],
+          detect: (tokens) => tokens.map(() => undefined),
+        }),
+      /is a PHI type and can only be listed in `deny`/,
+    );
+  });
+
+  test("throws for a name that looks like a PHI type", () => {
+    assert.throws(
+      () =>
+        // @ts-expect-error: not a known type.
+        sensitiveInfo({ deny: ["MEDICAL_RECORD_NUMBERS"] }),
+      /"MEDICAL_RECORD_NUMBERS" looks like the built-in type "MEDICAL_RECORD_NUMBER"/,
+    );
+  });
+
+  test("accepts `MRN` as a custom name when `detect` is provided", () => {
+    assert.doesNotThrow(() =>
+      sensitiveInfo<"MRN">({
+        deny: ["MRN"],
+        detect: (tokens) => tokens.map(() => undefined),
+      }),
+    );
+  });
+
+  test("exports every PHI type through `ArcjetSensitiveInfoType`", () => {
+    for (const type of phiTypes) {
+      assert.doesNotThrow(() => sensitiveInfo({ deny: [type as "DEVICE_IDENTIFIER"] }), type);
+    }
+  });
+});

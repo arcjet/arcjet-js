@@ -188,6 +188,15 @@ function entityToString(e: SensitiveInfoEntity): SensitiveInfoEntityType | undef
       // rather than trusting the backend; unknown values are dropped by the
       // caller.
       return isSensitiveInfoEntityType(e.val) ? e.val : undefined;
+    case "medical-record-number":
+    case "health-plan-beneficiary-number":
+    case "license-plate-number":
+    case "vehicle-identification-number":
+    case "device-identifier":
+      // PHI tags (such as `medical-record-number`) are not part of the declared
+      // {@link SensitiveInfoEntityType} union: Guard never lists them for local
+      // detection, so drop them rather than invent a type.
+      return undefined;
   }
 }
 

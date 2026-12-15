@@ -94,6 +94,13 @@ export type ArcjetConclusion = "ALLOW" | "DENY" | "CHALLENGE" | "ERROR";
  * `sensitiveInfo` rule and `@arcjet/guard` therefore reject a configuration
  * that lists one of these types without a supporting `backend`, rather than
  * silently never matching.
+ *
+ * The last five types — `"MEDICAL_RECORD_NUMBER"`,
+ * `"HEALTH_PLAN_BENEFICIARY_NUMBER"`, `"LICENSE_PLATE_NUMBER"`,
+ * `"VEHICLE_IDENTIFICATION_NUMBER"`, and `"DEVICE_IDENTIFIER"` — are PHI types.
+ * The default WebAssembly backend detects them with built-in rules, but only
+ * when they are listed in `deny`; they are never detected for an `allow` list,
+ * and listing one in `allow` is a configuration error.
  */
 export type ArcjetSensitiveInfoType =
   | "EMAIL"
@@ -115,7 +122,12 @@ export type ArcjetSensitiveInfoType =
   | "SECONDARY_ADDRESS"
   | "CITY"
   | "STATE"
-  | "ZIP_CODE";
+  | "ZIP_CODE"
+  | "MEDICAL_RECORD_NUMBER"
+  | "HEALTH_PLAN_BENEFICIARY_NUMBER"
+  | "LICENSE_PLATE_NUMBER"
+  | "VEHICLE_IDENTIFICATION_NUMBER"
+  | "DEVICE_IDENTIFIER";
 
 /**
  * Reason returned by a rule.

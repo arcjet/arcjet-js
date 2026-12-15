@@ -126,6 +126,16 @@ export function toAnalyzeEntity(type: ArcjetSensitiveInfoType): SensitiveInfoEnt
       return { tag: "ip-address" };
     case "CREDIT_CARD_NUMBER":
       return { tag: "credit-card-number" };
+    case "MEDICAL_RECORD_NUMBER":
+      return { tag: "medical-record-number" };
+    case "HEALTH_PLAN_BENEFICIARY_NUMBER":
+      return { tag: "health-plan-beneficiary-number" };
+    case "LICENSE_PLATE_NUMBER":
+      return { tag: "license-plate-number" };
+    case "VEHICLE_IDENTIFICATION_NUMBER":
+      return { tag: "vehicle-identification-number" };
+    case "DEVICE_IDENTIFIER":
+      return { tag: "device-identifier" };
     default:
       return { tag: "custom", val: type };
   }
@@ -144,5 +154,10 @@ export function fromAnalyzeEntity(entity: SensitiveInfoEntity): ArcjetSensitiveI
   if (entity.tag === "phone-number") return "PHONE_NUMBER";
   if (entity.tag === "ip-address") return "IP_ADDRESS";
   if (entity.tag === "credit-card-number") return "CREDIT_CARD_NUMBER";
+  if (entity.tag === "medical-record-number") return "MEDICAL_RECORD_NUMBER";
+  if (entity.tag === "health-plan-beneficiary-number") return "HEALTH_PLAN_BENEFICIARY_NUMBER";
+  if (entity.tag === "license-plate-number") return "LICENSE_PLATE_NUMBER";
+  if (entity.tag === "vehicle-identification-number") return "VEHICLE_IDENTIFICATION_NUMBER";
+  if (entity.tag === "device-identifier") return "DEVICE_IDENTIFIER";
   return entity.val as ArcjetSensitiveInfoType;
 }

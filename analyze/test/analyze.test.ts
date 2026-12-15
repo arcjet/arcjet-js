@@ -267,6 +267,20 @@ test("detectBot", async function (t) {
   });
 });
 
+const phiTagNames = new Set([
+  "medical-record-number",
+  "health-plan-beneficiary-number",
+  "license-plate-number",
+  "vehicle-identification-number",
+  "device-identifier",
+]);
+
+function phiTags(result: Awaited<ReturnType<typeof detectSensitiveInfo>>): Array<string> {
+  return [...result.allowed, ...result.denied]
+    .map((entity) => entity.identifiedType.tag)
+    .filter((tag) => phiTagNames.has(tag));
+}
+
 test("detectSensitiveInfo", async function (t) {
   await t.test("should detect sensitive info", async function () {
     const result = await detectSensitiveInfo(
@@ -452,6 +466,42 @@ test("detectSensitiveInfo", async function (t) {
         denied: [{ end: 14, identifiedType: { tag: "phone-number" }, start: 2 }],
       },
     );
+  });
+
+  await t.test("should detect an MRN when denying medical-record-number", async function () {
+    const value = "MRN: 00482913";
+    const result = await detectSensitiveInfo(
+      exampleContext,
+      value,
+      { tag: "deny", val: [{ tag: "medical-record-number" }] },
+      1,
+    );
+
+    assert.equal(result.denied.length, 1);
+    assert.equal(result.denied[0].identifiedType.tag, "medical-record-number");
+    assert.equal(value.slice(result.denied[0].start, result.denied[0].end), "00482913");
+  });
+
+  await t.test("should never report PHI when allowing email", async function () {
+    const result = await detectSensitiveInfo(
+      exampleContext,
+      "a@b.co MRN: 00482913",
+      { tag: "allow", val: [{ tag: "email" }] },
+      1,
+    );
+
+    assert.deepEqual(phiTags(result), []);
+  });
+
+  await t.test("should skip PHI when denying only email", async function () {
+    const result = await detectSensitiveInfo(
+      exampleContext,
+      "a@b.co MRN: 00482913",
+      { tag: "deny", val: [{ tag: "email" }] },
+      1,
+    );
+
+    assert.deepEqual(phiTags(result), []);
   });
 });
 

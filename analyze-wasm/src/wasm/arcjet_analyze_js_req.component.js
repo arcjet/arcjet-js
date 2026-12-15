@@ -57,19 +57,18 @@ export function instantiate(getCoreModule, imports, instantiateCore = WebAssembl
       var ptr0 = arg0;
       var len0 = arg1;
       var result0 = utf8Decoder.decode(new Uint8Array(memory0.buffer, ptr0, len0));
-      const ret = detect(result0);
-      var vec2 = ret;
-      var len2 = vec2.length;
-      var result2 = realloc0(0, 0, 4, len2 * 8);
-      for (let i = 0; i < vec2.length; i++) {
-        const e = vec2[i];
-        const base = result2 + i * 8;var ptr1 = utf8Encode(e, realloc0, memory0);
+      const ret = ipLookup(result0);
+      var variant2 = ret;
+      if (variant2 === null || variant2=== undefined) {
+        dataView(memory0).setInt8(arg2 + 0, 0, true);
+      } else {
+        const e = variant2;
+        dataView(memory0).setInt8(arg2 + 0, 1, true);
+        var ptr1 = utf8Encode(e, realloc0, memory0);
         var len1 = utf8EncodedLen;
-        dataView(memory0).setInt32(base + 4, len1, true);
-        dataView(memory0).setInt32(base + 0, ptr1, true);
+        dataView(memory0).setInt32(arg2 + 8, len1, true);
+        dataView(memory0).setInt32(arg2 + 4, ptr1, true);
       }
-      dataView(memory0).setInt32(arg2 + 4, len2, true);
-      dataView(memory0).setInt32(arg2 + 0, result2, true);
     }
     
     function trampoline1(arg0, arg1, arg2, arg3) {
@@ -110,18 +109,19 @@ export function instantiate(getCoreModule, imports, instantiateCore = WebAssembl
       var ptr0 = arg0;
       var len0 = arg1;
       var result0 = utf8Decoder.decode(new Uint8Array(memory0.buffer, ptr0, len0));
-      const ret = ipLookup(result0);
-      var variant2 = ret;
-      if (variant2 === null || variant2=== undefined) {
-        dataView(memory0).setInt8(arg2 + 0, 0, true);
-      } else {
-        const e = variant2;
-        dataView(memory0).setInt8(arg2 + 0, 1, true);
-        var ptr1 = utf8Encode(e, realloc0, memory0);
+      const ret = detect(result0);
+      var vec2 = ret;
+      var len2 = vec2.length;
+      var result2 = realloc0(0, 0, 4, len2 * 8);
+      for (let i = 0; i < vec2.length; i++) {
+        const e = vec2[i];
+        const base = result2 + i * 8;var ptr1 = utf8Encode(e, realloc0, memory0);
         var len1 = utf8EncodedLen;
-        dataView(memory0).setInt32(arg2 + 8, len1, true);
-        dataView(memory0).setInt32(arg2 + 4, ptr1, true);
+        dataView(memory0).setInt32(base + 4, len1, true);
+        dataView(memory0).setInt32(base + 0, ptr1, true);
       }
+      dataView(memory0).setInt32(arg2 + 4, len2, true);
+      dataView(memory0).setInt32(arg2 + 0, result2, true);
     }
     
     function trampoline3(arg0, arg1, arg2) {
@@ -172,6 +172,26 @@ export function instantiate(getCoreModule, imports, instantiateCore = WebAssembl
               var len2 = utf8EncodedLen;
               dataView(memory0).setInt32(base + 12, len2, true);
               dataView(memory0).setInt32(base + 8, ptr2, true);
+              break;
+            }
+            case 'medical-record-number': {
+              dataView(memory0).setInt8(base + 4, 5, true);
+              break;
+            }
+            case 'health-plan-beneficiary-number': {
+              dataView(memory0).setInt8(base + 4, 6, true);
+              break;
+            }
+            case 'license-plate-number': {
+              dataView(memory0).setInt8(base + 4, 7, true);
+              break;
+            }
+            case 'vehicle-identification-number': {
+              dataView(memory0).setInt8(base + 4, 8, true);
+              break;
+            }
+            case 'device-identifier': {
+              dataView(memory0).setInt8(base + 4, 9, true);
               break;
             }
             default: {
@@ -318,7 +338,7 @@ export function instantiate(getCoreModule, imports, instantiateCore = WebAssembl
     ({ exports: exports0 } = yield instantiateCore(yield module1));
     ({ exports: exports1 } = yield instantiateCore(yield module0, {
       'arcjet:js-req/bot-identifier': {
-        detect: exports0['0'],
+        detect: exports0['2'],
       },
       'arcjet:js-req/email-validator-overrides': {
         'has-gravatar': exports0['7'],
@@ -327,7 +347,7 @@ export function instantiate(getCoreModule, imports, instantiateCore = WebAssembl
         'is-free-email': exports0['4'],
       },
       'arcjet:js-req/filter-overrides': {
-        'ip-lookup': exports0['2'],
+        'ip-lookup': exports0['0'],
       },
       'arcjet:js-req/sensitive-information-identifier': {
         detect: exports0['3'],
@@ -789,6 +809,26 @@ export function instantiate(getCoreModule, imports, instantiateCore = WebAssembl
                 dataView(memory0).setInt32(base + 4, ptr2, true);
                 break;
               }
+              case 'medical-record-number': {
+                dataView(memory0).setInt8(base + 0, 5, true);
+                break;
+              }
+              case 'health-plan-beneficiary-number': {
+                dataView(memory0).setInt8(base + 0, 6, true);
+                break;
+              }
+              case 'license-plate-number': {
+                dataView(memory0).setInt8(base + 0, 7, true);
+                break;
+              }
+              case 'vehicle-identification-number': {
+                dataView(memory0).setInt8(base + 0, 8, true);
+                break;
+              }
+              case 'device-identifier': {
+                dataView(memory0).setInt8(base + 0, 9, true);
+                break;
+              }
               default: {
                 throw new TypeError(`invalid variant tag value \`${JSON.stringify(variant3.tag)}\` (received \`${variant3}\`) specified for \`SensitiveInfoEntity\``);
               }
@@ -831,6 +871,26 @@ export function instantiate(getCoreModule, imports, instantiateCore = WebAssembl
                 var len5 = utf8EncodedLen;
                 dataView(memory0).setInt32(base + 8, len5, true);
                 dataView(memory0).setInt32(base + 4, ptr5, true);
+                break;
+              }
+              case 'medical-record-number': {
+                dataView(memory0).setInt8(base + 0, 5, true);
+                break;
+              }
+              case 'health-plan-beneficiary-number': {
+                dataView(memory0).setInt8(base + 0, 6, true);
+                break;
+              }
+              case 'license-plate-number': {
+                dataView(memory0).setInt8(base + 0, 7, true);
+                break;
+              }
+              case 'vehicle-identification-number': {
+                dataView(memory0).setInt8(base + 0, 8, true);
+                break;
+              }
+              case 'device-identifier': {
+                dataView(memory0).setInt8(base + 0, 9, true);
                 break;
               }
               default: {
@@ -900,6 +960,36 @@ export function instantiate(getCoreModule, imports, instantiateCore = WebAssembl
             };
             break;
           }
+          case 5: {
+            variant11= {
+              tag: 'medical-record-number',
+            };
+            break;
+          }
+          case 6: {
+            variant11= {
+              tag: 'health-plan-beneficiary-number',
+            };
+            break;
+          }
+          case 7: {
+            variant11= {
+              tag: 'license-plate-number',
+            };
+            break;
+          }
+          case 8: {
+            variant11= {
+              tag: 'vehicle-identification-number',
+            };
+            break;
+          }
+          case 9: {
+            variant11= {
+              tag: 'device-identifier',
+            };
+            break;
+          }
           default: {
             throw new TypeError('invalid variant discriminant for SensitiveInfoEntity');
           }
@@ -948,6 +1038,36 @@ export function instantiate(getCoreModule, imports, instantiateCore = WebAssembl
             variant14= {
               tag: 'custom',
               val: result13
+            };
+            break;
+          }
+          case 5: {
+            variant14= {
+              tag: 'medical-record-number',
+            };
+            break;
+          }
+          case 6: {
+            variant14= {
+              tag: 'health-plan-beneficiary-number',
+            };
+            break;
+          }
+          case 7: {
+            variant14= {
+              tag: 'license-plate-number',
+            };
+            break;
+          }
+          case 8: {
+            variant14= {
+              tag: 'vehicle-identification-number',
+            };
+            break;
+          }
+          case 9: {
+            variant14= {
+              tag: 'device-identifier',
             };
             break;
           }

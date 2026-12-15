@@ -1858,6 +1858,16 @@ export type SensitiveInfoOptionsAllow<
    * - `"IP_ADDRESS"`
    * - `"PHONE_NUMBER"`
    *
+   * The following PHI types are detected natively by the default backend, but
+   * only when listed in `deny`. The PHI rules never run for an `allow` list, so
+   * listing one in `allow` throws:
+   *
+   * - `"MEDICAL_RECORD_NUMBER"`
+   * - `"HEALTH_PLAN_BENEFICIARY_NUMBER"`
+   * - `"LICENSE_PLATE_NUMBER"`
+   * - `"VEHICLE_IDENTIFICATION_NUMBER"`
+   * - `"DEVICE_IDENTIFIER"`
+   *
    * The following additional types are detected only when a `backend` that
    * supports them is configured, such as `@arcjet/sensitive-info-rampart`:
    *
@@ -1928,7 +1938,9 @@ export type SensitiveInfoOptionsAllow<
    *
    * Provide an alternative backend such as `@arcjet/sensitive-info-rampart` to
    * detect sensitive information with an on-device model instead of the
-   * built-in pattern matching. Types beyond `"EMAIL"`, `"PHONE_NUMBER"`,
+   * built-in pattern matching. The PHI types (such as
+   * `"MEDICAL_RECORD_NUMBER"`) are detected by the default backend when listed
+   * in `deny`. Other types beyond `"EMAIL"`, `"PHONE_NUMBER"`,
    * `"IP_ADDRESS"`, and `"CREDIT_CARD_NUMBER"` are only detected when a backend
    * that supports them is configured (or a custom `detect` function is
    * provided) — listing one in `allow`/`deny` without either throws. A backend
@@ -1982,6 +1994,16 @@ export type SensitiveInfoOptionsDeny<
    * - `"EMAIL"`
    * - `"IP_ADDRESS"`
    * - `"PHONE_NUMBER"`
+   *
+   * The following PHI types are detected natively by the default backend, but
+   * only when listed in `deny`. The PHI rules never run for an `allow` list, so
+   * listing one in `allow` throws:
+   *
+   * - `"MEDICAL_RECORD_NUMBER"`
+   * - `"HEALTH_PLAN_BENEFICIARY_NUMBER"`
+   * - `"LICENSE_PLATE_NUMBER"`
+   * - `"VEHICLE_IDENTIFICATION_NUMBER"`
+   * - `"DEVICE_IDENTIFIER"`
    *
    * The following additional types are detected only when a `backend` that
    * supports them is configured, such as `@arcjet/sensitive-info-rampart`:
@@ -2048,7 +2070,9 @@ export type SensitiveInfoOptionsDeny<
    *
    * Provide an alternative backend such as `@arcjet/sensitive-info-rampart` to
    * detect sensitive information with an on-device model instead of the
-   * built-in pattern matching. Types beyond `"EMAIL"`, `"PHONE_NUMBER"`,
+   * built-in pattern matching. The PHI types (such as
+   * `"MEDICAL_RECORD_NUMBER"`) are detected by the default backend when listed
+   * in `deny`. Other types beyond `"EMAIL"`, `"PHONE_NUMBER"`,
    * `"IP_ADDRESS"`, and `"CREDIT_CARD_NUMBER"` are only detected when a backend
    * that supports them is configured (or a custom `detect` function is
    * provided) — listing one in `allow`/`deny` without either throws. A backend
@@ -2764,6 +2788,26 @@ function protocolSensitiveInfoEntitiesToAnalyze(entity: unknown): SensitiveInfoE
     return { tag: "credit-card-number" };
   }
 
+  if (entity === "MEDICAL_RECORD_NUMBER") {
+    return { tag: "medical-record-number" };
+  }
+
+  if (entity === "HEALTH_PLAN_BENEFICIARY_NUMBER") {
+    return { tag: "health-plan-beneficiary-number" };
+  }
+
+  if (entity === "LICENSE_PLATE_NUMBER") {
+    return { tag: "license-plate-number" };
+  }
+
+  if (entity === "VEHICLE_IDENTIFICATION_NUMBER") {
+    return { tag: "vehicle-identification-number" };
+  }
+
+  if (entity === "DEVICE_IDENTIFIER") {
+    return { tag: "device-identifier" };
+  }
+
   return { tag: "custom", val: entity };
 }
 
@@ -2793,6 +2837,26 @@ function analyzeSensitiveInfoEntitiesToString(entity: SensitiveInfoEntity): stri
 
   if (entity.tag === "phone-number") {
     return "PHONE_NUMBER";
+  }
+
+  if (entity.tag === "medical-record-number") {
+    return "MEDICAL_RECORD_NUMBER";
+  }
+
+  if (entity.tag === "health-plan-beneficiary-number") {
+    return "HEALTH_PLAN_BENEFICIARY_NUMBER";
+  }
+
+  if (entity.tag === "license-plate-number") {
+    return "LICENSE_PLATE_NUMBER";
+  }
+
+  if (entity.tag === "vehicle-identification-number") {
+    return "VEHICLE_IDENTIFICATION_NUMBER";
+  }
+
+  if (entity.tag === "device-identifier") {
+    return "DEVICE_IDENTIFIER";
   }
 
   return entity.val;
@@ -2917,6 +2981,20 @@ const defaultSensitiveInfoTypes: ReadonlySet<string> = new Set([
   "PHONE_NUMBER",
   "IP_ADDRESS",
   "CREDIT_CARD_NUMBER",
+]);
+
+/**
+ * PHI {@linkcode ArcjetSensitiveInfoType} values. The default (WASM) backend
+ * detects them with built-in rules, but only when they are listed in `deny`:
+ * the rules never run for an `allow` list, so listing one in `allow` is a
+ * configuration error.
+ */
+const phiSensitiveInfoTypes: ReadonlySet<string> = new Set([
+  "MEDICAL_RECORD_NUMBER",
+  "HEALTH_PLAN_BENEFICIARY_NUMBER",
+  "LICENSE_PLATE_NUMBER",
+  "VEHICLE_IDENTIFICATION_NUMBER",
+  "DEVICE_IDENTIFIER",
 ]);
 
 /**
@@ -3060,6 +3138,7 @@ export function sensitiveInfo<
     if (typeof entity !== "string") continue;
     const meant = lookalikeBuiltIn(entity, [
       ...defaultSensitiveInfoTypes,
+      ...phiSensitiveInfoTypes,
       ...backendOnlySensitiveInfoTypes,
     ]);
     if (typeof meant !== "undefined") {
@@ -3070,6 +3149,17 @@ export function sensitiveInfo<
     }
   }
 
+  // The PHI rules only run for a `deny` list, so a PHI type in `allow` would
+  // silently never match.
+  const phiInAllow = [...new Set(allow)].filter((entity) => phiSensitiveInfoTypes.has(entity));
+  if (phiInAllow.length > 0) {
+    const list = phiInAllow.map((entity) => `"${entity}"`).join(", ");
+    throw new Error(
+      `\`sensitiveInfo\` options error: ${list} ${phiInAllow.length === 1 ? "is a PHI type" : "are PHI types"} ` +
+        "and can only be listed in `deny`.",
+    );
+  }
+
   // Without a custom `detect` function or a backend, only the default (WASM)
   // backend runs, and it cannot identify a name that is not a built-in type, so
   // reject it rather than silently never matching.
@@ -3077,7 +3167,9 @@ export function sensitiveInfo<
     const unknown = [...new Set([...allow, ...deny])].filter(
       (entity) =>
         typeof entity !== "string" ||
-        (!defaultSensitiveInfoTypes.has(entity) && !backendOnlySensitiveInfoTypes.has(entity)),
+        (!defaultSensitiveInfoTypes.has(entity) &&
+          !phiSensitiveInfoTypes.has(entity) &&
+          !backendOnlySensitiveInfoTypes.has(entity)),
     );
     if (unknown.length > 0) {
       const list = unknown.map((entity) => `"${entity}"`).join(", ");
