@@ -536,3 +536,18 @@ test("a PHI value the model also labels is reported once", async function () {
 
   assert.equal(result.denied.length, 1);
 });
+
+test("a longer span of an unlisted type does not remove a requested PHI span", async function () {
+  const { context } = fakeContext();
+  const value = "Patient ID: MRN: 00482913";
+  const backend = rampart({
+    recognizers: [],
+    runModel: stubModel([{ start: 12, end: 25, type: "GOVERNMENT_ID" }]),
+  });
+
+  const result = await backend.detect(context, value, denyEntities(["MEDICAL_RECORD_NUMBER"]));
+
+  assert.equal(result.denied.length, 1);
+  assert.equal(result.denied[0].identifiedType.tag, "medical-record-number");
+  assert.equal(value.slice(result.denied[0].start, result.denied[0].end), "00482913");
+});

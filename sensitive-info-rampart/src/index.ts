@@ -354,16 +354,18 @@ export function rampart(options: RampartOptions = {}): SensitiveInfoBackend {
       // longer overlapping span would otherwise replace them, and a span that
       // lies within a card names the same digits, so it is dropped.
       // Recognizers take precedence over the model on overlapping text.
-      const withinCard = (span: DetectedSpan) =>
-        cardSpans.some((card) => card.start <= span.start && span.end <= card.end);
+      // PHI spans, requested by the deny list, are kept apart the same way: a
+      // longer span of another type must not remove them.
+      const withinKept = (span: DetectedSpan) =>
+        [...cardSpans, ...phiSpans].some(
+          (kept) => kept.start <= span.start && span.end <= kept.end,
+        );
       const merged = [
         ...cardSpans,
+        ...phiSpans,
         ...mergeSpans([
-          // PHI rules are deterministic and validated, so they win over the
-          // model on the same text.
-          phiSpans,
-          recognizerSpans.filter((span) => span.type !== "CREDIT_CARD_NUMBER" && !withinCard(span)),
-          modelSpans.filter((span) => span.type !== "CREDIT_CARD_NUMBER" && !withinCard(span)),
+          recognizerSpans.filter((span) => span.type !== "CREDIT_CARD_NUMBER" && !withinKept(span)),
+          modelSpans.filter((span) => span.type !== "CREDIT_CARD_NUMBER" && !withinKept(span)),
         ]),
       ].sort((a, b) => a.start - b.start || a.end - b.end);
 
