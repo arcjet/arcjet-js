@@ -26,6 +26,8 @@
       "@anthropic-ai/sdk": "1.1.0"
     },
     "cross-spawn": "^7.1.2",
+    "css-select@^6.0.0": "7.0.0",
+    "css-what@<8.1.0": "8.1.0",
     "eve-v0": {
       "undici": "8.12.4"
     },
