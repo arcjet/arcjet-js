@@ -36,7 +36,7 @@ import {
 } from "astro:env/server";
 
 /** SDK version. Updated by the release process. */
-const VERSION = "1.17.0"; // x-release-please-version
+const VERSION = "1.18.0"; // x-release-please-version
 
 let warnedForAutomaticBodyRead = false;
 
