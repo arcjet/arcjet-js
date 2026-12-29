@@ -1022,7 +1022,9 @@ export interface ProxyService {
 export interface Options {
   /**
    * Platform the code is running on;
-   * used to allow only known more trustworthy headers.
+   * its headers are read before the connecting address, and other forwarding
+   * headers are ignored. Set this only when every request goes through the
+   * platform.
    */
   platform?: Platform | null | undefined;
   /**
@@ -1052,8 +1054,8 @@ export interface ResolveOptions extends Options {
 /**
  * Where Arcjet obtained a client IP address.
  *
- * `unverified-header` means a forwarding header was used without a trusted
- * direct peer. `verified` in {@linkcode ClientIpDetails} describes that source
+ * `unverified-header` means a forwarding header was used that configured proxies
+ * don't vouch for. `verified` in {@linkcode ClientIpDetails} describes that source
  * relationship; it does not certify the surrounding network configuration.
  */
 export type ClientIpProvenance =

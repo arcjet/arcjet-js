@@ -69,8 +69,8 @@ console.log(ip); // => "1.1.1.1"
 This package exports the identifiers
 [`findIp`][api-find-ip],
 [`findIpDetails`][api-find-ip-details],
-[`resolveClientIp`][api-resolve-client-ip], and
-[`parseProxy`][api-parse-proxy].
+[`resolveClientIp`][api-resolve-client-ip],
+[`parseProxy`][api-parse-proxy], and `cloudflare`.
 The default export is [`findIp`][api-find-ip].
 
 This package exports the [TypeScript][] types
@@ -107,7 +107,8 @@ You can pass these options to configure how `findIp` looks up the client IP.
 - `proxies` (`Array<Cidr | ProxyService | string>`, optional)
   — trusted proxies to skip when resolving the client IP, including the one that
   connects to your app; IPv4 entries also match IPv4 peers reported as
-  `::ffff:a.b.c.d`, but `::/0` does not
+  `::ffff:a.b.c.d`, but `::/0` does not; if a proxy connects from a public
+  address that is not listed, the proxy's address is returned
 
 ### `Platform`
 
@@ -183,9 +184,12 @@ Resolves an address from a request with the same options as `findIp`, and
 returns [`ClientIpDetails`][api-client-ip-details] describing its source. The
 function does not log or send a decision.
 
-An address from `X-Forwarded-For` has `provenance: "trusted-proxy"` when the
-direct peer and every later entry are in `proxies`. Any other address from a
-forwarding header, including `X-Real-IP` from a trusted proxy, has
+An address from a header that the selected `platform` sets has
+`provenance: "platform"`. An address from `X-Forwarded-For` has
+`provenance: "trusted-proxy"` when the direct peer and every later entry are in
+`proxies`, as does one from the header of a proxy service, such as
+`cloudflare()`, that connected to your app. Any other address from a forwarding
+header, including `X-Real-IP` from a trusted proxy, has
 `provenance: "unverified-header"` and `verified: false`.
 
 An IPv4-mapped IPv6 address such as `::ffff:1.1.1.1`, which Node.js reports for
