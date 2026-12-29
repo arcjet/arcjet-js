@@ -426,6 +426,63 @@ test("`arcjet`", async function (t) {
       },
     );
 
+    await t.test(
+      "sends Personal Agent Protocol sessions to Decide despite a cached denial",
+      async function () {
+        let remoteCalls = 0;
+        const instance = arcjet({
+          client: {
+            async decide() {
+              remoteCalls++;
+              return new ArcjetAllowDecision({ reason: new ArcjetReason(), results: [], ttl: 0 });
+            },
+            report() {},
+          },
+          key: exampleKey,
+          log: { ...console, debug() {} },
+          rules: [detectBot({ mode: "LIVE", allow: ["META_MUSE"] })],
+        });
+        const headers = { "user-agent": "curl/8.7.1" };
+
+        const anonymous = await instance.protect(createContext(), { ...createRequest(), headers });
+        assert.equal(anonymous.isDenied(), true);
+        assert.equal(remoteCalls, 0);
+
+        // No `signature-input`: the session is the only identity claim.
+        const agent = await instance.protect(createContext(), {
+          ...createRequest(),
+          headers: { ...headers, "Poppy-Session": "a.b.c", "Poppy-Version": "1.0" },
+        });
+        assert.equal(agent.isAllowed(), true);
+        assert.equal(remoteCalls, 1);
+      },
+    );
+
+    await t.test(
+      "keeps local denials for sessions when no rule names a signed bot",
+      async function () {
+        let remoteCalls = 0;
+        const instance = arcjet({
+          client: {
+            async decide() {
+              remoteCalls++;
+              return new ArcjetAllowDecision({ reason: new ArcjetReason(), results: [], ttl: 0 });
+            },
+            report() {},
+          },
+          key: exampleKey,
+          log: { ...console, debug() {} },
+          rules: [detectBot({ mode: "LIVE", deny: ["CURL"] })],
+        });
+        const decision = await instance.protect(createContext(), {
+          ...createRequest(),
+          headers: { "user-agent": "curl/8.7.1", "poppy-session": "a.b.c" },
+        });
+        assert.equal(decision.isDenied(), true);
+        assert.equal(remoteCalls, 0);
+      },
+    );
+
     await t.test("forwards only string rawPath values to Decide", async function () {
       const received: Array<{ rawPath?: string | undefined }> = [];
       const instance = arcjet({
