@@ -4,18 +4,21 @@ import test from "node:test";
 
 import { createHttp2Transport } from "../dist/http2.js";
 import { close, listen, trackHttp2Connections } from "./proxy.ts";
+import { within } from "./within.ts";
 
 type Handle = ReturnType<typeof createHttp2Transport>;
 
 // Start an HTTP/2 origin that answers every stream, run `fn` with a transport
-// pointed at it, then tear both down. `fn` also receives the server-side
-// sessions so it can send GOAWAY.
+// pointed at it, then tear both down. `fn` also receives the first server-side
+// session so it can send GOAWAY. That is a promise because the client can
+// report a connection as ready before the server has accepted it.
 async function withHttp2Origin(
-  fn: (handle: Handle, serverSessions: Set<http2.ServerHttp2Session>) => Promise<void>,
+  fn: (handle: Handle, serverSession: Promise<http2.ServerHttp2Session>) => Promise<void>,
 ): Promise<void> {
-  const serverSessions = new Set<http2.ServerHttp2Session>();
   const server = trackHttp2Connections(http2.createServer());
-  server.on("session", (session) => serverSessions.add(session));
+  const serverSession = new Promise<http2.ServerHttp2Session>((resolve) => {
+    server.once("session", resolve);
+  });
   server.on("stream", (stream) => {
     stream.respond({ ":status": 200 });
     stream.end();
@@ -24,7 +27,7 @@ async function withHttp2Origin(
   const handle = createHttp2Transport(url);
 
   try {
-    await fn(handle, serverSessions);
+    await fn(handle, serverSession);
   } finally {
     handle.sessionManager.abort();
     await close(server);
@@ -53,7 +56,7 @@ async function requestSession(handle: Handle): Promise<http2.ClientHttp2Session>
 // with a GOAWAY and a request both pending.
 async function goawayThenRequest(
   handle: Handle,
-  serverSessions: Set<http2.ServerHttp2Session>,
+  serverSession: Promise<http2.ServerHttp2Session>,
   session: http2.ClientHttp2Session,
 ): Promise<unknown[]> {
   const uncaught: unknown[] = [];
@@ -66,11 +69,10 @@ async function goawayThenRequest(
         requestSession(handle).then(resolve, reject);
       });
     });
-    for (const serverSession of serverSessions) {
-      serverSession.goaway(http2.constants.NGHTTP2_NO_ERROR);
-    }
+    const accepted = await within(serverSession, "server did not accept the session");
+    accepted.goaway(http2.constants.NGHTTP2_NO_ERROR);
 
-    assert.notEqual(await replaced, session);
+    assert.notEqual(await within(replaced, "GOAWAY did not replace the session"), session);
     await new Promise((resolve) => setTimeout(resolve, 50));
   } finally {
     process.off("uncaughtException", onUncaught);
@@ -84,10 +86,10 @@ test("@arcjet/transport/http2", async function (t) {
   await t.test(
     "should not raise an uncaught exception when a request replaces a session closed by GOAWAY",
     async function () {
-      await withHttp2Origin(async function (handle, serverSessions) {
+      await withHttp2Origin(async function (handle, serverSession) {
         const session = await requestSession(handle);
 
-        assert.deepEqual(await goawayThenRequest(handle, serverSessions, session), []);
+        assert.deepEqual(await goawayThenRequest(handle, serverSession, session), []);
       });
     },
   );
@@ -95,7 +97,7 @@ test("@arcjet/transport/http2", async function (t) {
   await t.test(
     "should not raise an uncaught exception when GOAWAY closes a pre-connected session that served no request",
     async function () {
-      await withHttp2Origin(async function (handle, serverSessions) {
+      await withHttp2Origin(async function (handle, serverSession) {
         assert.equal(await handle.sessionManager.connect(), "idle");
         // `Http2SessionManager` exposes the pre-connected session only through
         // its private `s` field, which `@arcjet/transport` also reads.
@@ -103,7 +105,7 @@ test("@arcjet/transport/http2", async function (t) {
         assert.ok(typeof state === "object" && state !== null && "conn" in state);
         const session = state.conn as http2.ClientHttp2Session;
 
-        assert.deepEqual(await goawayThenRequest(handle, serverSessions, session), []);
+        assert.deepEqual(await goawayThenRequest(handle, serverSession, session), []);
       });
     },
   );

@@ -24,7 +24,7 @@ jobs:
           - 22
           - 24
           - 26
-        variant: [base, tracked]
+        variant: [a, b]
     permissions:
       contents: read
     steps:
