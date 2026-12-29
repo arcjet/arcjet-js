@@ -62,7 +62,7 @@ Your app's AI features and agents take real actions, calling tools, reading data
    npx @arcjet/cli auth login
    ```
 2. `npm install @arcjet/guard`
-3. Pass your key to `launchArcjet({ key: process.env.ARCJET_KEY! })`
+3. Pass your key to `launchArcjet({ key: process.env.ARCJET_KEY! })`. Use an actor (site) key, which starts with `ajkey_`, not a project key (`aj_prj_key_`).
 4. Add a guard to your code — see the [quick start](#quick-start) below
 
 [npm package](https://www.npmjs.com/package/@arcjet/guard) |

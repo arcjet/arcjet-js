@@ -21,6 +21,7 @@ a `matcher`, `label`, or `?surface=`. Claude Code and Copilot HTTP hooks general
 ```ts
 import { launchArcjet } from "@arcjet/guard";
 
+// Use an actor (site) key (ajkey_...), not a project key (aj_prj_key_...).
 export const arcjet = launchArcjet({ key: process.env.ARCJET_KEY! });
 ```
 

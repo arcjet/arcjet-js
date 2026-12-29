@@ -144,7 +144,7 @@ Nested `metadata` is for the Console — no secrets, no PII.
 - No catch-all `isDenied()` after the reason-specific arms
 - Allowing an errored decision on an AI or PII route
 - Copying `X-Forwarded-For` into `ipSrc` to hide `unverified-header`
-- Hardcoded `ARCJET_KEY`
+- Hardcoded `ARCJET_KEY`, or a project key (`aj_prj_key_`) instead of an actor (site) key (`ajkey_`)
 
 ## Verify
 
