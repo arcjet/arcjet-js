@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import {
+  cloudflare,
   createClientIpDiagnostics,
   findIp,
   findIpDetails,
@@ -44,7 +46,7 @@ const cases: Array<Case> = [
   ["returns empty string if in the 192.168.x.x private range", "192.168.1.1", ""],
   ["returns empty string outside of the valid range", "1.1.1.256", ""],
   ["returns the ip if valid", "1.1.1.1", "1.1.1.1"],
-  ["returns the full ip if valid, after ignoring port", "1.1.1.1:443", "1.1.1.1:443"],
+  ["returns the ip without its port", "1.1.1.1:443", "1.1.1.1"],
   ["returns empty string if the ip is a trusted proxy (literal)", "1.1.1.1", "", ["1.1.1.1"]],
   [
     "returns empty string if the ip is a trusted proxy (range)",
@@ -75,7 +77,35 @@ const cases: Array<Case> = [
   ],
   ["returns empty string if unspecified (ipv6)", "::", ""],
   ["returns empty string if loopback address", "::1", ""],
-  ["returns empty string if ipv4 mapped address", "::ffff:127.0.0.1", ""],
+  ["returns empty string if ipv4 mapped loopback address", "::ffff:127.0.0.1", ""],
+  ["returns empty string if ipv4 mapped loopback address (hex)", "::ffff:7f00:1", ""],
+  ["returns empty string if ipv4 mapped private address", "::ffff:10.0.0.1", ""],
+  ["returns empty string if ipv4 mapped address is out of range", "::ffff:999.1.1.1", ""],
+  ["returns the ipv4 address if ipv4 mapped address", "::ffff:1.1.1.1", "1.1.1.1"],
+  [
+    "returns empty string if ipv4 mapped address is a trusted proxy (literal)",
+    "::ffff:1.1.1.1",
+    "",
+    ["1.1.1.1"],
+  ],
+  [
+    "returns empty string if ipv4 mapped address is a trusted proxy (range)",
+    "::ffff:1.1.1.1",
+    "",
+    [parseProxy("1.1.1.0/24")],
+  ],
+  [
+    "returns empty string if a trusted proxy is an ipv4 mapped address (literal)",
+    "1.1.1.1",
+    "",
+    ["::ffff:1.1.1.1"],
+  ],
+  [
+    "returns empty string if a trusted proxy is an ipv4 mapped address (range)",
+    "::ffff:1.1.1.1",
+    "",
+    [parseProxy("::ffff:1.1.1.0/120")],
+  ],
   ["returns empty string if ipv4-ipv6 translat range", "64:ff9b:1::", ""],
   ["returns empty string if discard range", "100::", ""],
   ["returns empty string if documentation range", "2001:db8::", ""],
@@ -382,6 +412,85 @@ test("`parseProxies`", async (t) => {
     assert.notEqual(result[2], service);
     assert.equal(typeof (result[2] as typeof service).ranges[0], "object");
     assert.equal((result[2] as typeof service).ranges[1], service.ranges[1]);
+  });
+});
+
+// A copy of the cases every Arcjet SDK must agree on. See its `source` field.
+test("shared client IP cases", async (t) => {
+  const file = new URL("client-ip-cases.json", import.meta.url);
+  const { cases } = JSON.parse(await readFile(file, "utf8"));
+  assert(cases.length > 0);
+  for (const { name, peer, headers, proxies, want } of cases) {
+    await t.test(name, () => {
+      const verified = want.provenance === "direct" || want.provenance === "trusted-proxy";
+      assert.deepEqual(findIpDetails({ socket: { remoteAddress: peer }, headers }, { proxies }), {
+        ...want,
+        verified,
+      });
+    });
+  }
+});
+
+test("IPv4-mapped IPv6 addresses", async (t) => {
+  const direct = { ip: "8.8.8.8", provenance: "direct", verified: true };
+
+  await t.test("a mapped public peer wins over forwarding headers", () => {
+    for (const remoteAddress of ["::ffff:8.8.8.8", "::ffff:808:808", "::FFFF:8.8.8.8"]) {
+      for (const proxies of [undefined, ["10.0.0.0/8"], [cloudflare()]]) {
+        const headers = { "x-forwarded-for": "1.1.1.1", "cf-connecting-ip": "1.1.1.1" };
+        assert.deepEqual(
+          findIpDetails({ socket: { remoteAddress }, headers }, { proxies }),
+          direct,
+        );
+        assert.deepEqual(findIpDetails({ info: { remoteAddress }, headers }, { proxies }), direct);
+      }
+    }
+  });
+
+  await t.test("a mapped public peer is found without headers", () => {
+    assert.deepEqual(
+      findIpDetails({ socket: { remoteAddress: "::ffff:8.8.8.8" }, headers: {} }),
+      direct,
+    );
+  });
+
+  await t.test("octets keep their order", () => {
+    for (const remoteAddress of [
+      "::ffff:8.9.10.11",
+      "::ffff:809:a0b",
+      "0:0:0:0:0:ffff:8.9.10.11",
+    ]) {
+      assert.equal(findIp({ socket: { remoteAddress }, headers: {} }), "8.9.10.11");
+    }
+  });
+
+  await t.test("a mapped peer matches a proxy service", () => {
+    assert.deepEqual(
+      findIpDetails(
+        {
+          socket: { remoteAddress: "::ffff:104.16.0.1" },
+          headers: { "cf-connecting-ip": "8.8.8.8", "x-forwarded-for": "1.1.1.1" },
+        },
+        { proxies: [cloudflare()] },
+      ),
+      { ip: "8.8.8.8", provenance: "trusted-proxy", verified: true },
+    );
+  });
+
+  await t.test("a proxy service in `X-Forwarded-For` counts as a trusted hop", () => {
+    const socket = { remoteAddress: "10.0.0.1" };
+    const headers = { "x-forwarded-for": "1.1.1.1, 104.16.0.1", "cf-connecting-ip": "8.8.8.8" };
+    assert.deepEqual(
+      findIpDetails({ socket, headers }, { proxies: ["10.0.0.0/8", cloudflare()] }),
+      { ip: "8.8.8.8", provenance: "trusted-proxy", verified: true, header: "x-forwarded-for" },
+    );
+  });
+
+  await t.test("an explicit `ipSrc` is not changed", () => {
+    assert.equal(
+      resolveClientIp({ headers: {} }, { ipSrc: "::ffff:8.8.8.8" }).ip,
+      "::ffff:8.8.8.8",
+    );
   });
 });
 

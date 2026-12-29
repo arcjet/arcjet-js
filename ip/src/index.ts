@@ -63,11 +63,12 @@ function isProxyService(value: unknown): value is ProxyService {
 // fallback when no `platform` is set) it carries no more trust than the
 // surrounding header walk already does — a direct client can forge both.
 function resolveCandidate(
-  candidate: unknown,
+  value: unknown,
   services: ReadonlyArray<ProxyService>,
   proxies: ReadonlyArray<string | Cidr>,
   headers: HeaderLike["headers"],
 ): string | undefined {
+  const candidate = normalizeIp(value);
   if (!isGlobalIp(candidate, proxies)) {
     return undefined;
   }
@@ -100,7 +101,8 @@ function resolveCandidate(
         ? [typeof value === "string" ? value.trim() : value]
         : // oxlint-disable-next-line unicorn/no-array-reverse
           parseXForwardedFor(value).reverse();
-    for (const item of items) {
+    for (const rawItem of items) {
+      const item = normalizeIp(rawItem);
       // The client IP from a service header is the real client, so we don't
       // resolve services again (avoiding loops); only filter trusted proxies.
       if (isGlobalIp(item, proxies)) {
@@ -115,14 +117,17 @@ function resolveCandidate(
 }
 
 function isTrustedProxy(
-  ip: string,
   segments: ReadonlyArray<number>,
   proxies?: ReadonlyArray<string | Cidr> | null,
 ) {
   if (Array.isArray(proxies) && proxies.length > 0) {
     return proxies.some((proxy) => {
       if (typeof proxy === "string") {
-        return proxy === ip;
+        const address = parseIp(normalizeIp(proxy));
+        return (
+          address?.length === segments.length &&
+          address.every((segment, index) => segment === segments[index])
+        );
       }
       if (isIpv4Tuple(segments) && isIpv4Cidr(proxy)) {
         return proxy.contains(segments);
@@ -250,6 +255,13 @@ function parseCidr(cidr: `${string}/${string}`): Cidr {
       throw new Error("invalid CIDR address: incorrect amount of bits");
     }
 
+    // Candidates are unmapped before matching, so a range inside
+    // `::ffff:0:0/96` has to become the IPv4 range it stands for.
+    const octets = mappedIpv4Octets(maybeIpv6);
+    if (octets && bits >= 96) {
+      return new Ipv4Cidr(octets, bits - 96);
+    }
+
     return new Ipv6Cidr(maybeIpv6, bits);
   }
 
@@ -354,6 +366,32 @@ function parseIp(value: unknown): Ipv4Tuple | Ipv6Tuple | undefined {
   return isIpv6Tuple(segments) && ipv6.state.length === 0 ? segments : undefined;
 }
 
+/** Get the IPv4 octets of an IPv4-mapped IPv6 address (`::ffff:0:0/96`). */
+function mappedIpv4Octets(segments: Ipv6Tuple): Ipv4Tuple | undefined {
+  if (segments.slice(0, 5).every((segment) => segment === 0) && segments[5] === 0xffff) {
+    return [segments[6] >> 8, segments[6] & 0xff, segments[7] >> 8, segments[7] & 0xff];
+  }
+}
+
+/**
+ * Get the bare address from a detected value.
+ *
+ * Drops a port and brackets (`1.1.1.1:443`, `[2606:4700::1]:443`), which some
+ * proxies add, and turns an IPv4-mapped IPv6 address into the IPv4 address it
+ * stands for: Node.js reports IPv4 peers as `::ffff:a.b.c.d` when a server
+ * listens on `::`. Other values are returned unchanged.
+ */
+function normalizeIp(value: unknown): unknown {
+  if (typeof value !== "string") {
+    return value;
+  }
+  const match = /^(?:\[([^\]]+)\]|(\d+\.\d+\.\d+\.\d+))(?::\d+)?$/.exec(value);
+  const address = match?.[1] ?? match?.[2] ?? value;
+  const ip = parseIp(address);
+  const octets = isIpv6Tuple(ip) ? mappedIpv4Octets(ip) : undefined;
+  return octets ? octets.join(".") : address;
+}
+
 export function isValidIp(value: unknown): value is string {
   return typeof parseIp(value) !== "undefined";
 }
@@ -374,9 +412,9 @@ function isIpv6Tuple(segements?: ArrayLike<number>): segements is Ipv6Tuple {
   return segements.length === 8;
 }
 
-function u16FromBytes(bytes: [number, number]) {
-  const u8 = new Uint8Array(bytes);
-  return new Uint16Array(u8.buffer)[0];
+function u16FromBytes([high, low]: [number, number]) {
+  // IPv6 groups are big-endian, whatever the platform's byte order is.
+  return (high << 8) | low;
 }
 
 function u32FromBytes(bytes: Ipv4Tuple) {
@@ -532,7 +570,11 @@ class Parser {
         // Try to read a trailing embedded IPv4 address. There must be at least
         // two groups left
         if (i < limit - 1) {
-          const ipv4 = p.readSeparator(":", i, (p) => p.readIpv4Address());
+          const ipv4 = p.readSeparator(":", i, (p) => {
+            const octets = p.readIpv4Address();
+            // Out of range octets would overflow into other valid addresses.
+            return octets?.every((octet) => octet <= 255) ? octets : undefined;
+          });
           if (isIpv4Tuple(ipv4)) {
             const [one, two, three, four] = ipv4;
             groups[i + 0] = u16FromBytes([one, two]);
@@ -589,14 +631,6 @@ class Parser {
     });
   }
 
-  readPort() {
-    return this.readAtomically((p) => {
-      if (typeof p.readGivenChar(":") !== "undefined") {
-        return p.readNumber(10, undefined, true);
-      }
-    });
-  }
-
   readScopeId() {
     return this.readAtomically((p) => {
       if (typeof p.readGivenChar("%") !== "undefined") {
@@ -623,14 +657,13 @@ function isGlobalIpv4(
     return false;
   }
 
-  if (isTrustedProxy(s, octets, proxies)) {
+  if (isTrustedProxy(octets, proxies)) {
     return false;
   }
 
   // Rust doesn't check the remaining state when parsing an IPv4. However, we
   // want to ensure we have exactly an IP (with optionally a port), so we parse
   // it and then check remaining parser state.
-  parser.readPort();
   if (parser.state.length !== 0) {
     return false;
   }
@@ -722,7 +755,7 @@ function isGlobalIpv6(
     return false;
   }
 
-  if (isTrustedProxy(s, segments, proxies)) {
+  if (isTrustedProxy(segments, proxies)) {
     return false;
   }
 
@@ -1101,21 +1134,16 @@ function ipDetails(
 }
 
 function configuredProxyMatches(
-  candidate: unknown,
+  value: unknown,
   proxies: ReadonlyArray<string | Cidr>,
   services: ReadonlyArray<ProxyService>,
 ): boolean {
-  if (typeof candidate !== "string") {
-    return false;
-  }
-  const segments = parseIp(candidate);
+  const segments = parseIp(normalizeIp(value));
   if (!segments) return false;
-  if (isTrustedProxy(candidate, Array.from(segments), proxies)) {
+  if (isTrustedProxy(Array.from(segments), proxies)) {
     return true;
   }
-  return services.some((service) =>
-    isTrustedProxy(candidate, Array.from(segments), service.ranges),
-  );
+  return services.some((service) => isTrustedProxy(Array.from(segments), service.ranges));
 }
 
 function isHeaders(val: HeaderLike["headers"]): val is Headers {
@@ -1162,6 +1190,9 @@ function getHeader(headers: HeaderLike["headers"], headerKey: string) {
  * This function is side-effect-free: it does not log or send a decision. When
  * no platform is selected and only a forwarding header supplies an address,
  * the result uses `provenance: "unverified-header"` and `verified: false`.
+ *
+ * IPv4-mapped IPv6 addresses (`::ffff:a.b.c.d`) are treated as, and returned
+ * as, the IPv4 address they stand for. Ports are dropped.
  *
  * @example
  * ```ts
@@ -1210,10 +1241,8 @@ export function findIpDetails(request: RequestLike, options?: Options | null): C
   // Prefer transport-level peer fields when present so a spoofed request value
   // cannot upgrade another forwarding header to `trusted-proxy` provenance.
   const directPeer = request.socket?.remoteAddress ?? request.info?.remoteAddress ?? request.ip;
-  const directPeerTrusted = configuredProxyMatches(directPeer, proxies, services);
-  const forwardingProvenance: ClientIpProvenance = directPeerTrusted
-    ? "trusted-proxy"
-    : "unverified-header";
+  // Whether every hop seen so far is a configured proxy.
+  let hopsTrusted = configuredProxyMatches(directPeer, proxies, services);
 
   // Prefer anything available via the platform over headers since headers can
   // be set by users. Only if we don't have an IP available in `request` do we
@@ -1288,7 +1317,7 @@ export function findIpDetails(request: RequestLike, options?: Options | null): C
     }
 
     // CF-Connecting-IP: https://developers.cloudflare.com/fundamentals/reference/http-request-headers/#cf-connecting-ip
-    const cfConnectingIp = getHeader(request.headers, "cf-connecting-ip");
+    const cfConnectingIp = normalizeIp(getHeader(request.headers, "cf-connecting-ip"));
     if (isGlobalIp(cfConnectingIp, proxies)) {
       return ipDetails(cfConnectingIp, "platform", true, "cf-connecting-ip");
     }
@@ -1438,9 +1467,21 @@ export function findIpDetails(request: RequestLike, options?: Options | null): C
   for (const item of xForwardedForItems.reverse()) {
     const resolved = resolveCandidate(item, services, proxies, request.headers);
     if (resolved) {
-      return ipDetails(resolved, forwardingProvenance, directPeerTrusted, "x-forwarded-for");
+      return ipDetails(
+        resolved,
+        hopsTrusted ? "trusted-proxy" : "unverified-header",
+        hopsTrusted,
+        "x-forwarded-for",
+      );
+    }
+    // Entries are verified only while every later hop is a configured proxy.
+    if (item !== "" && !configuredProxyMatches(item, proxies, services)) {
+      hopsTrusted = false;
     }
   }
+
+  // Only `X-Forwarded-For` records each hop, so the headers below are never
+  // verified.
 
   // Standard headers used by Amazon EC2, Heroku, and others.
   const xClientIp = resolveCandidate(
@@ -1450,7 +1491,7 @@ export function findIpDetails(request: RequestLike, options?: Options | null): C
     request.headers,
   );
   if (xClientIp) {
-    return ipDetails(xClientIp, forwardingProvenance, directPeerTrusted, "x-client-ip");
+    return ipDetails(xClientIp, "unverified-header", false, "x-client-ip");
   }
 
   // DigitalOcean.
@@ -1462,7 +1503,7 @@ export function findIpDetails(request: RequestLike, options?: Options | null): C
     request.headers,
   );
   if (doConnectingIp) {
-    return ipDetails(doConnectingIp, forwardingProvenance, directPeerTrusted, "do-connecting-ip");
+    return ipDetails(doConnectingIp, "unverified-header", false, "do-connecting-ip");
   }
 
   // Fastly and Firebase hosting header (When forwared to cloud function)
@@ -1474,7 +1515,7 @@ export function findIpDetails(request: RequestLike, options?: Options | null): C
     request.headers,
   );
   if (fastlyClientIp) {
-    return ipDetails(fastlyClientIp, forwardingProvenance, directPeerTrusted, "fastly-client-ip");
+    return ipDetails(fastlyClientIp, "unverified-header", false, "fastly-client-ip");
   }
 
   // Akamai
@@ -1486,7 +1527,7 @@ export function findIpDetails(request: RequestLike, options?: Options | null): C
     request.headers,
   );
   if (trueClientIp) {
-    return ipDetails(trueClientIp, forwardingProvenance, directPeerTrusted, "true-client-ip");
+    return ipDetails(trueClientIp, "unverified-header", false, "true-client-ip");
   }
 
   // Default nginx proxy/fcgi; alternative to x-forwarded-for, used by some proxies
@@ -1498,7 +1539,7 @@ export function findIpDetails(request: RequestLike, options?: Options | null): C
     request.headers,
   );
   if (xRealIp) {
-    return ipDetails(xRealIp, forwardingProvenance, directPeerTrusted, "x-real-ip");
+    return ipDetails(xRealIp, "unverified-header", false, "x-real-ip");
   }
 
   // Rackspace LB and Riverbed's Stingray?
@@ -1509,12 +1550,7 @@ export function findIpDetails(request: RequestLike, options?: Options | null): C
     request.headers,
   );
   if (xClusterClientIp) {
-    return ipDetails(
-      xClusterClientIp,
-      forwardingProvenance,
-      directPeerTrusted,
-      "x-cluster-client-ip",
-    );
+    return ipDetails(xClusterClientIp, "unverified-header", false, "x-cluster-client-ip");
   }
 
   const xForwarded = resolveCandidate(
@@ -1524,7 +1560,7 @@ export function findIpDetails(request: RequestLike, options?: Options | null): C
     request.headers,
   );
   if (xForwarded) {
-    return ipDetails(xForwarded, forwardingProvenance, directPeerTrusted, "x-forwarded");
+    return ipDetails(xForwarded, "unverified-header", false, "x-forwarded");
   }
 
   const forwardedFor = resolveCandidate(
@@ -1534,7 +1570,7 @@ export function findIpDetails(request: RequestLike, options?: Options | null): C
     request.headers,
   );
   if (forwardedFor) {
-    return ipDetails(forwardedFor, forwardingProvenance, directPeerTrusted, "forwarded-for");
+    return ipDetails(forwardedFor, "unverified-header", false, "forwarded-for");
   }
 
   const forwarded = resolveCandidate(
@@ -1544,7 +1580,7 @@ export function findIpDetails(request: RequestLike, options?: Options | null): C
     request.headers,
   );
   if (forwarded) {
-    return ipDetails(forwarded, forwardingProvenance, directPeerTrusted, "forwarded");
+    return ipDetails(forwarded, "unverified-header", false, "forwarded");
   }
 
   // Google Cloud App Engine
@@ -1556,12 +1592,7 @@ export function findIpDetails(request: RequestLike, options?: Options | null): C
     request.headers,
   );
   if (xAppEngineUserIp) {
-    return ipDetails(
-      xAppEngineUserIp,
-      forwardingProvenance,
-      directPeerTrusted,
-      "x-appengine-user-ip",
-    );
+    return ipDetails(xAppEngineUserIp, "unverified-header", false, "x-appengine-user-ip");
   }
 
   return ipDetails("", "none", false);

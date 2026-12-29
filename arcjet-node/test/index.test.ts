@@ -594,6 +594,17 @@ test("`arcjetNode`", async function (t) {
     );
   });
 
+  await t.test("should use an IPv4-mapped peer instead of a forwarding header", function () {
+    const arcjet = arcjetNode({ key: "ajkey_yourkey", rules: [] });
+    assert.deepEqual(
+      arcjet.clientIpDetails({
+        headers: { "x-forwarded-for": "185.199.108.1" },
+        socket: { remoteAddress: "::ffff:185.199.108.2" },
+      }),
+      { ip: "185.199.108.2", provenance: "direct", verified: true },
+    );
+  });
+
   await t.test("should prefer `x-arcjet-ip` in development", async function () {
     const restore = capture();
 

@@ -104,8 +104,10 @@ You can pass these options to configure how `findIp` looks up the client IP.
 - `platform` ([`Platform`][api-platform], optional)
   — the platform your code is running on; we use this to only trust
   headers that are known to be set by that platform
-- `proxies` (`Array<Cidr | string>`, optional)
-  — a list of trusted proxies to skip when resolving the client IP
+- `proxies` (`Array<Cidr | ProxyService | string>`, optional)
+  — trusted proxies to skip when resolving the client IP, including the one that
+  connects to your app; IPv4 entries also match IPv4 peers reported as
+  `::ffff:a.b.c.d`, but `::/0` does not
 
 ### `Platform`
 
@@ -160,7 +162,8 @@ The result of `findIpDetails` and `resolveClientIp` includes `ip` (an empty
 string when none was found), `provenance`, and `verified`. It also includes
 `header` when a request header supplied the address. `verified` describes
 whether the source was tied to a direct request or trusted path; it does not
-certify the surrounding network configuration.
+certify the surrounding network configuration. A proxy that passes on a
+client's `X-Forwarded-For` unchanged still produces a `verified` address.
 
 ### `ClientIpProvenance`
 
@@ -177,9 +180,16 @@ fallback).
 
 Resolves an address from a request with the same options as `findIp`, and
 returns [`ClientIpDetails`][api-client-ip-details] describing its source. The
-function does not log or send a decision. An address found only in an
-unverified forwarding header has `provenance: "unverified-header"` and
-`verified: false`.
+function does not log or send a decision.
+
+An address from `X-Forwarded-For` has `provenance: "trusted-proxy"` when the
+direct peer and every later entry are in `proxies`. Any other address from a
+forwarding header, including `X-Real-IP` from a trusted proxy, has
+`provenance: "unverified-header"` and `verified: false`.
+
+An IPv4-mapped IPv6 address such as `::ffff:1.1.1.1`, which Node.js reports for
+IPv4 clients of a dual-stack server, is treated as and returned as the IPv4
+address `1.1.1.1`.
 
 ### `resolveClientIp(request[, options])`
 
@@ -192,7 +202,8 @@ The function does not log or send a decision.
 
 Parses a CIDR address string into a [`Cidr`][api-cidr] object, or returns
 the value as-is if it is a plain IP address. You can use this to build a
-list of trusted proxies.
+list of trusted proxies. A range inside `::ffff:0:0/96` becomes the IPv4 range
+it stands for.
 
 ###### Parameters
 

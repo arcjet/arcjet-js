@@ -51,6 +51,20 @@ test("parseProxy", async (t) => {
     assert.equal(proxy.bits, 32);
   });
 
+  await t.test("parses IPv4-mapped CIDR address as IPv4", () => {
+    const proxy = parseProxy("::ffff:10.0.0.0/104");
+    assert(typeof proxy === "object");
+    assert.equal(proxy.type, "v4");
+    assert.deepEqual(proxy.parts, [10, 0, 0, 0]);
+    assert.equal(proxy.bits, 8);
+  });
+
+  await t.test("keeps CIDR address wider than the IPv4-mapped range as IPv6", () => {
+    const proxy = parseProxy("::ffff:0:0/95");
+    assert(typeof proxy === "object");
+    assert.equal(proxy.type, "v6");
+  });
+
   await t.test("fails to parse IPv6 CIDR address if bits is out of range", () => {
     assert.throws(() => {
       parseProxy("2400:cb00::/256");
