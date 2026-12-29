@@ -138,6 +138,9 @@ If you call the core SDK with
 request details directly, set `rawPath` only from the original request target,
 without parsing or normalization.
 
+Arcjet Cloud also verifies Personal Agent Protocol sessions, such as those from
+`META_MUSE`. Forward the original `Poppy-Session` and `Poppy-Version` headers.
+
 ### `tokenBucket(options)`
 
 Token bucket rate limit. Ideal for controlling AI token budgets. Set `capacity`

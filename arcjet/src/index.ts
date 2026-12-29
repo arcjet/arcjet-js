@@ -4485,9 +4485,11 @@ export default function arcjet<
 
     // A signature can change the bot identity independently of User-Agent.
     // Defer bot rules with a signed identity to Arcjet Cloud, including cached
-    // unsigned denials, when this request carries a signature attempt.
+    // unsigned denials, when this request carries a signature attempt: Web Bot
+    // Auth or a Personal Agent Protocol (Poppy) session.
     const deferSignedBotRules =
-      details.headers.has("signature-input") && rules.some(botPolicyMayVerifySignature);
+      (details.headers.has("signature-input") || details.headers.has("poppy-session")) &&
+      rules.some(botPolicyMayVerifySignature);
 
     const logLocalPerf = perf.measure("local");
     try {
