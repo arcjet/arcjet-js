@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   node-test:
-    name: "Hang ${{ matrix.node }} #${{ matrix.n }}"
+    name: "Hang ${{ matrix.node }} ${{ matrix.variant }}"
     runs-on: macos-latest
     timeout-minutes: 20
     defaults:
@@ -24,7 +24,7 @@ jobs:
           - 22
           - 24
           - 26
-        n: [1, 2]
+        variant: [base, tracked]
     permissions:
       contents: read
     steps:
@@ -138,5 +138,5 @@ jobs:
         run: npm ci && npm run build
 
       - name: Run tests
-        run: bash .github/hang/loop.sh
+        run: bash .github/hang/loop.bash ${{ matrix.variant }}
 
