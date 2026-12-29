@@ -72,7 +72,7 @@ Install the adapter with the project's package manager. Do not hand-edit
 - **Nuxt** — register the `@arcjet/nuxt` module. The key lives in
   `nuxt.config.ts`. Import from `#arcjet`. Each `arcjet()` call is its own
   cache — share one server module.
-- **NestJS** — `ArcjetModule.forRoot()` plus `@InjectArcjet()`.
+- **NestJS** — `ArcjetModule.forRoot()` plus `@Inject(ARCJET)`.
 - **Bun** — wrap the fetch handler with `aj.handler()` so Arcjet can see the
   socket for client IP. Still call `protect()` inside.
 - **Deno** — use `@arcjet/node` with a `node:http` server (Deno's Node.js

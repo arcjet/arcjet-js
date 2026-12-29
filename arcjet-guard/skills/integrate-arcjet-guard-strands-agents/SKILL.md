@@ -220,7 +220,7 @@ const agent = new Agent({
   plugins: [
     guardHooks(arcjet, {
       action: ({ toolName }) => `${toolName}.invoked`,
-      rules: ({ toolName }) => [mcpLimit({ key: toolName, requested: 1 })],
+      rules: ({ toolName }) => [mcpLimit({ key: `${userId}:${toolName}`, requested: 1 })],
       sessionId: conversationId,
     }),
   ],

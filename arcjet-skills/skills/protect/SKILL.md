@@ -74,7 +74,7 @@ One client. `withRule()` clones share the decision cache. A second
 
 Astro is an integration (`arcjet:client`), not a shared file; add a
 per-route rule with `aj.withRule()` on `arcjet:client`. Nuxt is a
-module (`#arcjet`). NestJS is `ArcjetModule` + `@InjectArcjet()`. Bun wraps
+module (`#arcjet`). NestJS is `ArcjetModule` + `@Inject(ARCJET)`. Bun wraps
 fetch with `aj.handler()` for IP detection, then still call `protect()`.
 Deno: use `@arcjet/node` with `node:http`; `@arcjet/deno` was removed.
 Hono on Node passes `c.env.incoming`.

@@ -233,7 +233,7 @@ const mcpLimit = tokenBucket({
 
 export const tools = guardToolNode(arcjet, new ToolNode(mcpTools), {
   action: ({ toolName }) => `${toolName}.invoked`,
-  rules: ({ toolName }) => [mcpLimit({ key: toolName, requested: 1 })],
+  rules: ({ toolName }) => [mcpLimit({ key: `${userId}:${toolName}`, requested: 1 })],
 });
 ```
 

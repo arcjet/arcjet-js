@@ -190,7 +190,7 @@ const stream = chat({
             ? String((input as { note?: unknown }).note ?? "")
             : "";
         return [
-          lookupLimit({ key: toolName, requested: 1 }),
+          lookupLimit({ key: `${userId}:${toolName}`, requested: 1 }),
           ...(note.length > 0 ? [detectPii(note)] : []),
         ];
       },

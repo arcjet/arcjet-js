@@ -104,11 +104,13 @@ Ask only what you cannot infer from the code; suggest defaults.
    correlation id, not the user. wrapToolCall only sees
    `runtime.configurable.thread_id` as of langchain 1.2.34.
 4. Is an Arcjet outage unacceptable for inbound screening? Core
-   `guard()` returns `DENY`+`ERROR` when a check cannot run — gate on
-   `conclusion === "DENY"`. To keep the agent running during an outage,
-   proceed when `decision.reason === "ERROR"` (still block other denials).
-   Wrapper `onGuardError: "allow"` applies to helpers only, not core
-   inbound `guard()`.
+   `guard()` returns `DENY`+`ERROR` when a check cannot run. Never proceed
+   because `reason === "ERROR"`: it also covers a bad key, exhausted
+   quota, an `INCOMPLETE` policy, and a local denial made while Arcjet
+   was unreachable. To keep the agent running during an outage, start the
+   turn inside `guardAction(..., { onGuardError: "allow" }, startTurn)`
+   from `@arcjet/guard/langchain/v1` and catch `ArcjetDeniedError`. It proceeds
+   only on eligible availability failures.
 
 ## The six things readers get wrong
 
@@ -250,7 +252,7 @@ const agent = createAgent({
   middleware: [
     guardMiddleware(arcjet, {
       action: ({ toolName }) => `${toolName}.invoked`,
-      rules: ({ toolName }) => [mcpLimit({ key: toolName, requested: 1 })],
+      rules: ({ toolName }) => [mcpLimit({ key: `${userId}:${toolName}`, requested: 1 })],
       sessionId: conversationId,
     }),
   ],

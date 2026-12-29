@@ -1697,7 +1697,7 @@ Never read `traceId`. Never use `SessionManager` or `agent.id`.
     middleware: [
       guardMiddleware(arcjet, {
         action: ({ toolName }) => `${toolName}.invoked`,
-        rules: ({ toolName }) => [limit({ key: toolName, requested: 1 })],
+        rules: ({ toolName }) => [limit({ key: `${userId}:${toolName}`, requested: 1 })],
       }),
     ],
   });
@@ -1829,7 +1829,7 @@ and does not skip this gate.
     plugins: [
       guardPlugin(arcjet, {
         action: ({ toolName }) => `${toolName}.invoked`,
-        rules: ({ toolName }) => [limit({ key: toolName, requested: 1 })],
+        rules: ({ toolName }) => [limit({ key: `${userId}:${toolName}`, requested: 1 })],
         sessionId: conversationId,
       }),
     ],
@@ -1918,7 +1918,7 @@ not skip this gate.
 
   const hooks = guardHooks(arcjet, {
     action: ({ toolName }) => `${toolName}.invoked`,
-    rules: ({ toolName }) => [limit({ key: toolName, requested: 1 })],
+    rules: ({ toolName }) => [limit({ key: `${userId}:${toolName}`, requested: 1 })],
     sessionId: conversationId,
   });
 

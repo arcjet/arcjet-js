@@ -27,8 +27,9 @@ This is **not** `@arcjet/guard/claude-agent-sdk/v0`. Do not reuse that
 adapter, its hooks, or `guardTool`.
 
 - **Inbound text** (`user.message` / `initial_events`) → `guardEvents()`
-  **before** `sessions.events.send`. DENY does not send. There is no
-  `guardInbound`.
+  **before** `sessions.events.send`. DENY does not send the
+  `user.message` events; other events in the batch are still sent. There
+  is no `guardInbound`.
 - **A custom tool you execute** (`agent.custom_tool_use`) →
   `guardCustomTool()`. DENY does not run the tool; send
   `user.custom_tool_result` with `is_error: true` and error text (that

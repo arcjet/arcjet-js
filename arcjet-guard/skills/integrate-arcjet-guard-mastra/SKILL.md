@@ -26,7 +26,9 @@ decision rule:
   structured tool result. Do not throw.
 - **Inbound / outbound text** (`inputProcessors` / `outputProcessors`) →
   `guardProcessor()`. `processInput` + `abort()` on DENY raises a tripwire.
-  `processInputStep` screens later agentic steps (tool continuations).
+  `processInputStep` re-screens the conversation's text on later steps. It
+  does **not** include tool results: screen untrusted tool output inside
+  the tool with core `guard()`.
   Channels already hit `processInput`, so there is no `guardInbound`.
 - **MCP / workspace / toolsets you did not wrap** → `guardHooks()`.
   `beforeToolCall` can return `{ proceed: false, output }`.
@@ -215,7 +217,7 @@ const mcpLimit = tokenBucket({
 
 export const hooks = guardHooks(arcjet, {
   action: ({ toolName }) => `${toolName}.invoked`,
-  rules: ({ toolName }) => [mcpLimit({ key: toolName, requested: 1 })],
+  rules: ({ toolName }) => [mcpLimit({ key: `${userId}:${toolName}`, requested: 1 })],
 });
 ```
 
