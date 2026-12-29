@@ -151,6 +151,7 @@ If the agent has no guard client yet, launch one **once at module scope**:
 ```ts
 import { launchArcjet } from "@arcjet/guard";
 
+// Use an actor (site) key (ajkey_...), not a project key (aj_prj_key_...).
 export const arcjet = launchArcjet({ key: process.env.ARCJET_KEY! });
 ```
 
@@ -190,7 +191,7 @@ const stream = chat({
             ? String((input as { note?: unknown }).note ?? "")
             : "";
         return [
-          lookupLimit({ key: toolName, requested: 1 }),
+          lookupLimit({ key: `${userId}:${toolName}`, requested: 1 }),
           ...(note.length > 0 ? [detectPii(note)] : []),
         ];
       },

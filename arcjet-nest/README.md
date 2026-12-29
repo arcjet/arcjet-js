@@ -48,7 +48,7 @@ Your app's AI features and agents take real actions, calling tools, reading data
    npx @arcjet/cli auth login
    ```
 2. `npm install @arcjet/nest`
-3. Set `ARCJET_KEY=ajkey_yourkey` in your environment
+3. Set `ARCJET_KEY=ajkey_yourkey` in your environment. Use an actor (site) key, which starts with `ajkey_`, not a project key (`aj_prj_key_`).
 4. Add Arcjet to your app — see the [quick start](#quick-start) below
 
 [npm package](https://www.npmjs.com/package/@arcjet/nest) |
@@ -140,24 +140,25 @@ import { Module } from "@nestjs/common";
 export class AppModule {}
 ```
 
-Then protect a controller using `@InjectArcjet()`:
+Then protect a controller using `@Inject(ARCJET)`:
 
 ```ts
 // app.controller.ts
-import { ArcjetNest, InjectArcjet } from "@arcjet/nest";
+import { ARCJET, type ArcjetNest } from "@arcjet/nest";
 import { isSpoofedBot } from "@arcjet/inspect";
 import {
   Controller,
   Get,
   HttpException,
   HttpStatus,
+  Inject,
   Req,
 } from "@nestjs/common";
 import type { Request } from "express";
 
 @Controller()
 export class AppController {
-  constructor(@InjectArcjet() private readonly arcjet: ArcjetNest) {}
+  constructor(@Inject(ARCJET) private readonly arcjet: ArcjetNest) {}
 
   @Get("/")
   async index(@Req() req: Request) {
@@ -226,12 +227,13 @@ export class AppModule {}
 
 ```ts
 // chat.controller.ts
-import { ArcjetNest, InjectArcjet } from "@arcjet/nest";
+import { ARCJET, type ArcjetNest } from "@arcjet/nest";
 import {
   Body,
   Controller,
   HttpException,
   HttpStatus,
+  Inject,
   Post,
   Req,
 } from "@nestjs/common";
@@ -239,7 +241,7 @@ import type { Request } from "express";
 
 @Controller("chat")
 export class ChatController {
-  constructor(@InjectArcjet() private readonly arcjet: ArcjetNest) {}
+  constructor(@Inject(ARCJET) private readonly arcjet: ArcjetNest) {}
 
   @Post("/")
   async chat(@Req() req: Request, @Body() body: { message: string }) {
@@ -609,13 +611,13 @@ than creating a new instance per request.
 
 ```ts
 // chat.controller.ts — extend per-route with withRule()
-import { ArcjetNest, InjectArcjet, detectBot, tokenBucket } from "@arcjet/nest";
-import { Controller, Post, Req } from "@nestjs/common";
+import { ARCJET, type ArcjetNest, detectBot, tokenBucket } from "@arcjet/nest";
+import { Body, Controller, Inject, Post, Req } from "@nestjs/common";
 import type { Request } from "express";
 
 @Controller("chat")
 export class ChatController {
-  constructor(@InjectArcjet() private readonly arcjet: ArcjetNest) {}
+  constructor(@Inject(ARCJET) private readonly arcjet: ArcjetNest) {}
 
   @Post("/")
   async chat(@Req() req: Request, @Body() body: { requested: number }) {

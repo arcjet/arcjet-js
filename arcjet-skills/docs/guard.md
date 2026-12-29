@@ -21,6 +21,7 @@ a `matcher`, `label`, or `?surface=`. Claude Code and Copilot HTTP hooks general
 ```ts
 import { launchArcjet } from "@arcjet/guard";
 
+// Use an actor (site) key (ajkey_...), not a project key (aj_prj_key_...).
 export const arcjet = launchArcjet({ key: process.env.ARCJET_KEY! });
 ```
 
@@ -162,9 +163,10 @@ warning `AJ1060`. Copy **Generate the SDK call** from the Console policy so
 names match.
 
 Limits per call: 50 rules (`AJ1003`), 64 inputs, ~100 KB per server string,
-256 items per list. Prompt injection and moderation deny text over 128 KiB;
-moderation evaluates the first 60 KB (`AJ1142`). Empty text is allowed
-unscreened (`AJ1062`). Validate that there is text to scan if the action requires it. Before using the text, require `ALLOW` and reject legacy failed-open allows. Log `decision.warnings` in the application.
+256 items per list. Prompt injection and moderation deny text over 128 KiB
+and evaluate only about the first 60 KB (`AJ1132`, `AJ1142`), so split long
+text. Empty text in a policy input is allowed unscreened (`AJ1062`); empty text
+to an SDK rule is an error (`AJ1130`, `AJ1140`), so a live rule denies. Validate that there is text to scan if the action requires it. Before using the text, require `ALLOW` and reject legacy failed-open allows. Log `decision.warnings` in the application.
 
 Every adapter uses one `ArcjetDenialResult` payload
 (`{ arcjetDenied: true, reason, message, retryable }`). Delivery is

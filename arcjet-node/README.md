@@ -48,7 +48,7 @@ Your app's AI features and agents take real actions, calling tools, reading data
    npx @arcjet/cli auth login
    ```
 2. `npm install @arcjet/node`
-3. Set `ARCJET_KEY=ajkey_yourkey` in your environment
+3. Set `ARCJET_KEY=ajkey_yourkey` in your environment. Use an actor (site) key, which starts with `ajkey_`, not a project key (`aj_prj_key_`).
 4. Add Arcjet to your server — see the [quick start](#quick-start) below
 
 [npm package](https://www.npmjs.com/package/@arcjet/node) |

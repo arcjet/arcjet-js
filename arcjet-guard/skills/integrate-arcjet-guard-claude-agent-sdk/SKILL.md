@@ -165,6 +165,7 @@ If the agent has no guard client yet, launch one **once at module scope**:
 ```ts
 import { launchArcjet } from "@arcjet/guard";
 
+// Use an actor (site) key (ajkey_...), not a project key (aj_prj_key_...).
 export const arcjet = launchArcjet({ key: process.env.ARCJET_KEY! });
 ```
 
@@ -283,7 +284,7 @@ const mcpLimit = tokenBucket({
 export const hooks = guardHooks(arcjet, {
   sessionId: conversationId,
   action: ({ toolName }) => `${toolName}.invoked`,
-  rules: ({ toolName }) => [mcpLimit({ key: toolName, requested: 1 })],
+  rules: ({ toolName }) => [mcpLimit({ key: `${userId}:${toolName}`, requested: 1 })],
   // Tools that already guard themselves via `guardTool`. Without this they
   // are guarded twice per invocation.
   exclude: [{ server: "support", name: "lookup_order" }],

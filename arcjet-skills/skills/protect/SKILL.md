@@ -74,7 +74,7 @@ One client. `withRule()` clones share the decision cache. A second
 
 Astro is an integration (`arcjet:client`), not a shared file; add a
 per-route rule with `aj.withRule()` on `arcjet:client`. Nuxt is a
-module (`#arcjet`). NestJS is `ArcjetModule` + `@InjectArcjet()`. Bun wraps
+module (`#arcjet`). NestJS is `ArcjetModule` + `@Inject(ARCJET)`. Bun wraps
 fetch with `aj.handler()` for IP detection, then still call `protect()`.
 Deno: use `@arcjet/node` with `node:http`; `@arcjet/deno` was removed.
 Hono on Node passes `c.env.incoming`.
@@ -144,7 +144,7 @@ Nested `metadata` is for the Console — no secrets, no PII.
 - No catch-all `isDenied()` after the reason-specific arms
 - Allowing an errored decision on an AI or PII route
 - Copying `X-Forwarded-For` into `ipSrc` to hide `unverified-header`
-- Hardcoded `ARCJET_KEY`
+- Hardcoded `ARCJET_KEY`, or a project key (`aj_prj_key_`) instead of an actor (site) key (`ajkey_`)
 
 ## Verify
 
