@@ -56,7 +56,7 @@ missing text can be left unscreened. Validate the text before a required scan. O
 result is `{ detected, detectedCategories, billing? }` (`text_units` when
 present). `detectedCategories` lists `SEXUALLY_EXPLICIT`, `MISCONDUCT`,
 `HATE_SPEECH`, `INSULTS` (plus any future string) in fixed catalogue order;
-scores and thresholds are never returned. Use the decision to gate the operation and `detected` for diagnostics. The category field ships in `@arcjet/guard` 1.17.0+ and can be empty even when `detected` is true. Only the first 60 KB is evaluated (`AJ1142`); over
+scores and thresholds are never returned. Use the decision to gate the operation and `detected` for diagnostics. Never gate on `reason === "MODERATE_CONTENT"` alone. The category field ships in `@arcjet/guard` 1.17.0+ and can be empty even when `detected` is true. Only the first 60 KB is evaluated (`AJ1142`); over
 128 KiB is denied (`AJ1141`). Don't copy the checked text into `metadata`.
 
 ## Data loss prevention

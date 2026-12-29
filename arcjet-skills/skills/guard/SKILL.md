@@ -14,6 +14,7 @@ sources:
   # Reviewed 2026-11-19: docs/guard.md scopes vercel-eve/v1 to ≥1.17.0 with a ≤1.16.0 export check; this skill has no per-SDK import table.
   # Reviewed 2026-11-19: docs/choose-protections.md / protect.md add CATEGORY:AI_AGENT; this skill is unaffected.
   # Reviewed 2026-11-23: docs/guard.md adds moderateContent detectedCategories.
+  # Reviewed 2026-12-11: docs/guard.md fail-closed core guard() + published detectedCategories.
   - docs/guard.md
 ---
 

@@ -83,7 +83,7 @@ A denial by one rule can still spend the others' budget in the same `guard()`
 call. Split rules across two calls if a PII false positive must not drain a
 rate-limit bucket.
 
-In 1.17.0+, `guard()` returns `DENY` with reason `ERROR` if a required live check cannot complete. Guard can still evaluate independent checks. Completed live-rule denials remain binding. Use `decision.errorResults()` to diagnose failures, and handle rejection from a caller-supplied abort signal at the call site. Reject a legacy failed-open allow with `hasFailedOpen()` when supporting older SDKs or custom clients. Log warnings separately.
+In 1.17.0+, `guard()` returns `DENY` with reason `ERROR` if a required live check cannot complete. Guard can still evaluate independent checks. Completed live-rule denials remain binding. Use `decision.errorResults()` to diagnose failures, and handle rejection from a caller-supplied abort signal at the call site. Reject a legacy failed-open allow with `hasFailedOpen()` when supporting older SDKs or custom clients. Prefer `errorResults()` and `hasFailedOpen()` over the deprecated `hasError()`. Warnings never change the conclusion; log them separately.
 
 Pass `correlationId` to join a guard decision with a request or agent
 trace. It is a dedicated field, not metadata.
@@ -91,7 +91,7 @@ trace. It is a dedicated field, not metadata.
 Use `localDetectSensitiveInfo({ backend: rampart() })` from
 `@arcjet/sensitive-info-rampart` for PII: it detects names, addresses,
 government / financial identifiers, card, email, phone, and IP on-device.
-Always pass the backend; a Rampart entity listed without it never matches.
+Always pass the backend; a Rampart entity listed without it never matches. Unknown or lookalike entity names throw; `user@localhost` is not email.
 The rule doesn't inherit `launchArcjet({ sensitiveInfoBackend })`, so share
 one Rampart instance between the client and the rule. Rampart's bundled loader
 needs a filesystem; on Cloudflare Workers or other edge runtimes, pass
