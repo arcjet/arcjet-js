@@ -77,11 +77,9 @@ whose cached result is safe to return without a Guard decision.
 
 There is no first-class inbound channel, so there is no
 `guardInbound`. Put prompt-injection (and other inbound rules) in the
-application before `chat()`. Call `guard()` directly. Core `guard()`
-fails closed (`DENY`+`ERROR` when a required LIVE check cannot finish).
-Gate on `conclusion === "DENY"`; also block `hasFailedOpen()` when
-accepting older clients. TanStack's `contentGuardMiddleware` redacts the
-stream; it is not this policy gate.
+application before `chat()`. In 1.17.0+, an incomplete required live check returns `DENY` with reason `ERROR`. Proceed only on `ALLOW`. With older SDKs, also reject a legacy failed-open result. TanStack's
+`contentGuardMiddleware` redacts the stream; it is not this policy
+gate.
 
 ## `needsApproval` / `defineInterrupt` / `onInterruptBoundary` is HITL, not a policy gate.
 
@@ -116,7 +114,7 @@ Ask only what you cannot infer from the code; suggest defaults.
 ## The six things readers get wrong
 
 1. **There is no `guardInbound`.** Screen prompt injection before
-   `chat()` with `guard()`. Gate on `conclusion === "DENY"`; also check `hasFailedOpen()` for older clients.
+   `chat()` with `guard()`. Require `ALLOW` and reject legacy failed-open allows when supporting older SDKs.
    `contentGuardMiddleware` is not Guard.
 2. **`needsApproval` / `defineInterrupt` / `onInterruptBoundary` is not
    a policy gate.** It is HITL. After a human yes, Guard still runs.
@@ -244,11 +242,8 @@ const decision = await arcjet.guard({
   ...tanstackAiContext({ threadId, context: { sessionId: conversationId } }),
 });
 
-if (decision.conclusion === "DENY") {
+if (decision.conclusion !== "ALLOW" || decision.hasFailedOpen()) {
   throw new Error("message blocked");
-}
-if (decision.hasFailedOpen()) {
-  throw new Error("inbound screening unavailable");
 }
 
 await chat({
@@ -296,7 +291,7 @@ correlation.
 ## Verify the integration
 
 1. `npm run typecheck` passes.
-2. Exercise inbound PI (before `chat()`, including `hasFailedOpen()`),
+2. Exercise inbound PI (before `chat()`, including an unavailable scan),
    a middleware skip-deny, an abort-deny, abort+unavailable still
    skip, a `transformArgs` middleware (Guard sees the final args),
    no-throw, never-mint, and fail-closed (an unreachable guard).

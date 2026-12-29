@@ -22,9 +22,10 @@ npx -y @arcjet/cli@latest auth status        # exit 2 = not signed in
 npx -y @arcjet/cli@latest auth login         # add --team-id team_… to pick a team
 
 npx -y @arcjet/cli@latest teams list --output json
+npx -y @arcjet/cli@latest projects list --team-id <team_id> --output json
 npx -y @arcjet/cli@latest sites list --team-id <team_id> --output json
 # if no suitable site: previews and exits 4 – show the user `changes`, then run `confirmCommand`
-npx -y @arcjet/cli@latest sites create --team-id <team_id> --name "<project>"
+npx -y @arcjet/cli@latest sites create --team-id <team_id> --project-id <project_id> --name "<actor>"
 npx -y @arcjet/cli@latest sites get-key --site-id <site_id> --output json --fields key
 ```
 

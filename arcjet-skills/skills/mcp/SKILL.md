@@ -40,7 +40,7 @@ claude mcp add arcjet --transport http https://api.arcjet.com/mcp
 
 **Codex CLI:** `codex mcp add arcjet --url https://api.arcjet.com/mcp`
 
-Bootstrap: `list-teams` → `list-sites` → `get-site-key` → write the actor key
+Bootstrap: `list-teams` → `list-projects` → `list-sites` → `get-site-key` → write the actor key
 (`ajkey_`) as `ARCJET_KEY`. Agent identity (not human browser OAuth): follow
 https://arcjet.com/auth.md.
 
@@ -49,8 +49,7 @@ Investigate: `analyze-traffic`, `list-requests`, `investigate-ip`,
 Remote rules: `create-rule` (DRY_RUN) → `get-dry-run-impact` → `promote-rule`.
 
 Guard policies (Console editor, or MCP; no CLI commands):
-`get-guard-policy` (read the input contract) → `describe-guard-policy` →
-`validate-guard-policy` → `put-guard-policy`.
+Read the contract with `get-guard-policy` when updating an existing policy. Draft the policy using the `author-guard-policy` MCP resource, then call `validate-guard-policy` before publishing with `put-guard-policy`. Use `tools/list` to see what the current session can call.
 
 Do not:
 
@@ -59,5 +58,4 @@ Do not:
 - Declare coding-agent policy inputs by hand or copy the session-analysis
   Rego. Start from a Console starter. Coding-agent policies attach by
   **Execute on** (Tool call, Prompt, Model switch), not by label.
-- Tell a user `submit-error-report` unlocks a tainted session. Only a
-  Console **Clear taint** does.
+- Treat an error report as a way to clear a session. Clearing taint requires a permitted first-party user in the Console or through `clear-session-taint`.
