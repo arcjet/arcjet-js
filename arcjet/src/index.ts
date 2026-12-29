@@ -4264,11 +4264,11 @@ export default function arcjet<
   }
   const log = options.log;
 
-  // Project keys are for coding-agent hooks and telemetry. The API rejects them
-  // for `protect()`, which then usually fails open, so warn before the first request.
+  // Project keys are for coding-agent hooks and telemetry. They have no quota,
+  // remote rules or actor, and the API may stop accepting them for `protect()`.
   if (typeof key === "string" && key.trim().toLowerCase().startsWith("aj_prj_key_")) {
     log.warn(
-      "Arcjet `key` is a project key (aj_prj_key_), so Arcjet will reject `protect()` calls. Use an actor key (ajkey_) instead.",
+      "Arcjet `key` is a project key (aj_prj_key_), which `protect()` does not support. Use an actor key (ajkey_) instead.",
     );
   }
 
