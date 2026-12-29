@@ -149,7 +149,10 @@ export function createGuardClient(options: GuardClientOptions): {
 
   // Project keys are supported for `capture()` but not `guard()`, so the
   // warning waits for the first `guard()` call.
-  let warnProjectKey = key.trim().toLowerCase().startsWith("aj_prj_key_");
+  // JavaScript callers can pass an unset environment variable, which must not
+  // throw here.
+  let warnProjectKey =
+    typeof key === "string" && key.trim().toLowerCase().startsWith("aj_prj_key_");
 
   const client = createConnectClient(DecideService, transport);
   const remotePolicy = new RemotePolicyRuntime(

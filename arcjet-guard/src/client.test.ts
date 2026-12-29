@@ -133,6 +133,16 @@ test("warns once for a project key, on the first guard() call", async () => {
   }
 });
 
+test("creates a client when a JavaScript caller passes no key", () => {
+  assert.doesNotThrow(() =>
+    launchArcjetWithTransport({
+      // @ts-expect-error: test runtime behavior of an unset environment variable.
+      key: undefined,
+      transport: mockTransport((req) => tokenBucketAllowResponse(req)),
+    }),
+  );
+});
+
 test("requires an explicit verdict of the submitted live rule's type", async () => {
   const rule = tokenBucket({ bucket: "proof", refillRate: 1, intervalSeconds: 60, maxTokens: 10 });
   for (const fault of ["none", "verdict", "type", "payload", "mode", "conflict"] as const) {
