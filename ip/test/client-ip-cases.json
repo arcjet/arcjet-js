@@ -2,7 +2,7 @@
   "revision": 1,
   "source": "proto/decide/v1alpha1/client-ip-cases.json in the arcjet monorepo",
   "why": "Every SDK runs these cases against its client IP detection, so an SDK that starts to behave differently fails by name.",
-  "note": "Cases assume production mode and no hosting platform. A result is verified when its provenance is direct or trusted-proxy. An empty ip means none was found. `go` replaces `want` where Go differs by design: it can return a private or proxy address, and it reads only X-Forwarded-For from a trusted proxy.",
+  "note": "Cases assume production mode and no hosting platform. A result is verified when its provenance is direct or trusted-proxy. An empty ip means none was found. A header value that is a list stands for repeated header lines, in order. `go` replaces `want` where Go differs by design: it can return a private or proxy address, and it reads only X-Forwarded-For from a trusted proxy.",
   "cases": [
     {
       "name": "mapped public peer wins over header (dotted)",
@@ -522,6 +522,145 @@
         "ip": "8.9.10.11",
         "provenance": "trusted-proxy",
         "header": "x-forwarded-for"
+      }
+    },
+    {
+      "name": "repeated X-Forwarded-For lines are one list",
+      "peer": "10.0.0.1",
+      "headers": {
+        "x-forwarded-for": ["1.1.1.1", "8.9.10.11", "10.0.0.2"]
+      },
+      "proxies": ["10.0.0.0/8"],
+      "want": {
+        "ip": "8.9.10.11",
+        "provenance": "trusted-proxy",
+        "header": "x-forwarded-for"
+      }
+    },
+    {
+      "name": "x-client-ip wins over do-connecting-ip",
+      "peer": "10.0.0.1",
+      "headers": {
+        "do-connecting-ip": "1.1.1.1",
+        "x-client-ip": "8.9.10.11"
+      },
+      "proxies": [],
+      "want": {
+        "ip": "8.9.10.11",
+        "provenance": "unverified-header",
+        "header": "x-client-ip"
+      }
+    },
+    {
+      "name": "do-connecting-ip wins over fastly-client-ip",
+      "peer": "10.0.0.1",
+      "headers": {
+        "fastly-client-ip": "1.1.1.1",
+        "do-connecting-ip": "8.9.10.11"
+      },
+      "proxies": [],
+      "want": {
+        "ip": "8.9.10.11",
+        "provenance": "unverified-header",
+        "header": "do-connecting-ip"
+      }
+    },
+    {
+      "name": "fastly-client-ip wins over true-client-ip",
+      "peer": "10.0.0.1",
+      "headers": {
+        "true-client-ip": "1.1.1.1",
+        "fastly-client-ip": "8.9.10.11"
+      },
+      "proxies": [],
+      "want": {
+        "ip": "8.9.10.11",
+        "provenance": "unverified-header",
+        "header": "fastly-client-ip"
+      }
+    },
+    {
+      "name": "true-client-ip wins over x-real-ip",
+      "peer": "10.0.0.1",
+      "headers": {
+        "x-real-ip": "1.1.1.1",
+        "true-client-ip": "8.9.10.11"
+      },
+      "proxies": [],
+      "want": {
+        "ip": "8.9.10.11",
+        "provenance": "unverified-header",
+        "header": "true-client-ip"
+      }
+    },
+    {
+      "name": "x-real-ip wins over x-cluster-client-ip",
+      "peer": "10.0.0.1",
+      "headers": {
+        "x-cluster-client-ip": "1.1.1.1",
+        "x-real-ip": "8.9.10.11"
+      },
+      "proxies": [],
+      "want": {
+        "ip": "8.9.10.11",
+        "provenance": "unverified-header",
+        "header": "x-real-ip"
+      }
+    },
+    {
+      "name": "x-cluster-client-ip wins over x-forwarded",
+      "peer": "10.0.0.1",
+      "headers": {
+        "x-forwarded": "1.1.1.1",
+        "x-cluster-client-ip": "8.9.10.11"
+      },
+      "proxies": [],
+      "want": {
+        "ip": "8.9.10.11",
+        "provenance": "unverified-header",
+        "header": "x-cluster-client-ip"
+      }
+    },
+    {
+      "name": "x-forwarded wins over forwarded-for",
+      "peer": "10.0.0.1",
+      "headers": {
+        "forwarded-for": "1.1.1.1",
+        "x-forwarded": "8.9.10.11"
+      },
+      "proxies": [],
+      "want": {
+        "ip": "8.9.10.11",
+        "provenance": "unverified-header",
+        "header": "x-forwarded"
+      }
+    },
+    {
+      "name": "forwarded-for wins over forwarded",
+      "peer": "10.0.0.1",
+      "headers": {
+        "forwarded": "1.1.1.1",
+        "forwarded-for": "8.9.10.11"
+      },
+      "proxies": [],
+      "want": {
+        "ip": "8.9.10.11",
+        "provenance": "unverified-header",
+        "header": "forwarded-for"
+      }
+    },
+    {
+      "name": "forwarded wins over x-appengine-user-ip",
+      "peer": "10.0.0.1",
+      "headers": {
+        "x-appengine-user-ip": "1.1.1.1",
+        "forwarded": "8.9.10.11"
+      },
+      "proxies": [],
+      "want": {
+        "ip": "8.9.10.11",
+        "provenance": "unverified-header",
+        "header": "forwarded"
       }
     },
     {
