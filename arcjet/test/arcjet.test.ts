@@ -117,6 +117,30 @@ test("`arcjet`", async function (t) {
     assert.equal("protect" in instance, true);
   });
 
+  await t.test("should warn for a project key, not an actor key", async function () {
+    for (const [key, count] of [
+      ["aj_prj_key_test", 1],
+      [" AJ_PRJ_KEY_test", 1],
+      [exampleKey, 0],
+    ] as const) {
+      const warnings: unknown[] = [];
+      arcjet({
+        client: createLocalClient(),
+        key,
+        log: {
+          ...console,
+          debug() {},
+          warn(...parameters: unknown[]) {
+            warnings.push(parameters[0]);
+          },
+        },
+        rules: [],
+      });
+      assert.equal(warnings.length, count, key);
+      if (count) assert.match(String(warnings[0]), /project key/);
+    }
+  });
+
   await t.test("`.protect()`", async function (t) {
     await t.test("should yield an error decision w/o `key`", async function () {
       let errorParameters: unknown;

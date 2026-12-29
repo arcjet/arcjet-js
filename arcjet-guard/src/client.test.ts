@@ -109,6 +109,30 @@ function guardWithMock(handler: Parameters<typeof mockTransport>[0]): ArcjetGuar
   });
 }
 
+test("warns once for a project key, on the first guard() call", async () => {
+  for (const [key, count] of [
+    ["aj_prj_key_test", 1],
+    ["ajkey_dummy", 0],
+  ] as const) {
+    const warnings: unknown[] = [];
+    const client = launchArcjetWithTransport({
+      key,
+      transport: mockTransport((req) => tokenBucketAllowResponse(req)),
+      logger: {
+        warn(...parameters: unknown[]) {
+          warnings.push(parameters[0]);
+        },
+      },
+    });
+    // `capture()` accepts project keys, so creating the client must not warn.
+    assert.equal(warnings.length, 0, key);
+    await client.guard({ label: "test", rules: [] });
+    await client.guard({ label: "test", rules: [] });
+    const matched = warnings.filter((warning) => String(warning).includes("project key"));
+    assert.equal(matched.length, count, key);
+  }
+});
+
 test("requires an explicit verdict of the submitted live rule's type", async () => {
   const rule = tokenBucket({ bucket: "proof", refillRate: 1, intervalSeconds: 60, maxTokens: 10 });
   for (const fault of ["none", "verdict", "type", "payload", "mode", "conflict"] as const) {

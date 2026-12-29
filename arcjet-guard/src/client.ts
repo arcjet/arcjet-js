@@ -131,7 +131,7 @@ export function createGuardClient(options: GuardClientOptions): {
   );
 
   // Warns once per sensitive-info input denied for exceeding the backend's
-  // `maxInputChars`. Uses the caller's logger when given, else an
+  // `maxInputChars`, and once per client for a project key. Uses the caller's logger when given, else an
   // `@arcjet/logger` built on first use. Logging is observational, so a
   // throwing logger must not turn a local denial into a conversion failure.
   let limitSink: DiagnosticLogger | undefined;
@@ -145,6 +145,10 @@ export function createGuardClient(options: GuardClientOptions): {
       }
     },
   };
+
+  // The API accepts project keys for `capture()` but not `guard()`, so the
+  // warning waits for the first `guard()` call.
+  let warnProjectKey = key.trim().toLowerCase().startsWith("aj_prj_key_");
 
   const client = createConnectClient(DecideService, transport);
   const remotePolicy = new RemotePolicyRuntime(
@@ -186,6 +190,13 @@ export function createGuardClient(options: GuardClientOptions): {
       // Always contact the service, including for an empty submission list:
       // remote policies can apply without any SDK rules.
       opts.signal?.throwIfAborted();
+
+      if (warnProjectKey) {
+        warnProjectKey = false;
+        limitLog.warn(
+          "Arcjet `key` is a project key (aj_prj_key_), so Arcjet will reject `guard()` calls. Use an actor key (ajkey_) instead.",
+        );
+      }
 
       // Metadata keys the SDK could not encode. These are reported to the server
       // as untrusted `local_warnings` and surfaced on `decision.warnings`. The
