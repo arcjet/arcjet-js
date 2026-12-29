@@ -2,7 +2,7 @@
   "revision": 1,
   "source": "proto/decide/v1alpha1/client-ip-cases.json in the arcjet monorepo",
   "why": "Every SDK runs these cases against its client IP detection, so an SDK that starts to behave differently fails by name.",
-  "note": "Cases assume production mode and no hosting platform. A result is verified when its provenance is direct or trusted-proxy. An empty ip means none was found. `go` replaces `want` where Go differs by design: it returns a private address where the other SDKs skip it and look further or return nothing.",
+  "note": "Cases assume production mode and no hosting platform. A result is verified when its provenance is direct or trusted-proxy. An empty ip means none was found. `go` replaces `want` where Go differs by design: it can return a private or proxy address, and it reads only X-Forwarded-For from a trusted proxy.",
   "cases": [
     {
       "name": "mapped public peer wins over header (dotted)",
@@ -491,6 +491,10 @@
         "ip": "8.9.10.11",
         "provenance": "unverified-header",
         "header": "x-real-ip"
+      },
+      "go": {
+        "ip": "10.0.0.1",
+        "provenance": "direct"
       }
     },
     {
