@@ -1163,6 +1163,140 @@ function getHeader(headers: HeaderLike["headers"], headerKey: string) {
   }
 }
 
+/**
+ * Find a client IP address in the headers that a hosting platform sets.
+ *
+ * @returns
+ *   Details; `undefined` if the platform's headers have no public address.
+ */
+function platformIpDetails(
+  headers: HeaderLike["headers"],
+  platform: Platform,
+  proxies: ReadonlyArray<string | Cidr>,
+  services: ReadonlyArray<ProxyService>,
+): ClientIpDetails | undefined {
+  // Platform-specific headers should only be accepted when we can determine
+  // that we are running on that platform. For example, the `CF-Connecting-IP`
+  // header should only be accepted when running on Cloudflare; otherwise, it
+  // can be spoofed.
+
+  if (platform === "cloudflare") {
+    // CF-Connecting-IPv6: https://developers.cloudflare.com/fundamentals/reference/http-request-headers/#cf-connecting-ipv6
+    const cfConnectingIpv6 = getHeader(headers, "cf-connecting-ipv6");
+    if (isGlobalIpv6(cfConnectingIpv6, proxies)) {
+      return ipDetails(cfConnectingIpv6, "platform", true, "cf-connecting-ipv6");
+    }
+
+    // CF-Connecting-IP: https://developers.cloudflare.com/fundamentals/reference/http-request-headers/#cf-connecting-ip
+    const cfConnectingIp = normalizeIp(getHeader(headers, "cf-connecting-ip"));
+    if (isGlobalIp(cfConnectingIp, proxies)) {
+      return ipDetails(cfConnectingIp, "platform", true, "cf-connecting-ip");
+    }
+  }
+
+  // Firebase https://github.com/arcjet/arcjet-js/issues/5383
+  if (platform === "firebase") {
+    const fahClientIp = resolveCandidate(
+      getHeader(headers, "x-fah-client-ip"),
+      services,
+      proxies,
+      headers,
+    );
+    if (fahClientIp) {
+      return ipDetails(fahClientIp, "platform", true, "x-fah-client-ip");
+    }
+
+    // https://cloud.google.com/functions/docs/reference/headers#x-forwarded-for
+    // (and https://github.com/arcjet/arcjet-js/issues/5383).
+    // The last are probably going to be proxies which have to be filtered with
+    // `proxies`.
+    const xForwardedFor = getHeader(headers, "x-forwarded-for");
+    const xForwardedForItems = parseXForwardedFor(xForwardedFor);
+    // oxlint-disable-next-line unicorn/no-array-reverse
+    for (const item of xForwardedForItems.reverse()) {
+      const resolved = resolveCandidate(item, services, proxies, headers);
+      if (resolved) {
+        return ipDetails(resolved, "platform", true, "x-forwarded-for");
+      }
+    }
+  }
+
+  // Fly.io: https://fly.io/docs/machines/runtime-environment/#fly_app_name
+  if (platform === "fly-io") {
+    // Fly-Client-IP: https://fly.io/docs/networking/request-headers/#fly-client-ip
+    const flyClientIp = resolveCandidate(
+      getHeader(headers, "fly-client-ip"),
+      services,
+      proxies,
+      headers,
+    );
+    if (flyClientIp) {
+      return ipDetails(flyClientIp, "platform", true, "fly-client-ip");
+    }
+  }
+
+  if (platform === "vercel") {
+    // https://vercel.com/docs/edge-network/headers/request-headers#x-real-ip
+    // Also used by `@vercel/functions`, see:
+    // https://github.com/vercel/vercel/blob/d7536d52c87712b1b3f83e4b0fd535a1fb7e384c/packages/functions/src/headers.ts#L12
+    const xRealIp = resolveCandidate(getHeader(headers, "x-real-ip"), services, proxies, headers);
+    if (xRealIp) {
+      return ipDetails(xRealIp, "platform", true, "x-real-ip");
+    }
+
+    // https://vercel.com/docs/edge-network/headers/request-headers#x-vercel-forwarded-for
+    // By default, it seems this will be 1 address, but they discuss trusted
+    // proxy forwarding so we try to parse it like normal. See
+    // https://vercel.com/docs/edge-network/headers/request-headers#custom-x-forwarded-for-ip
+    const xVercelForwardedFor = getHeader(headers, "x-vercel-forwarded-for");
+    const xVercelForwardedForItems = parseXForwardedFor(xVercelForwardedFor);
+    // As per MDN X-Forwarded-For Headers documentation at
+    // https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Forwarded-For
+    // We may find more than one IP in the `x-forwarded-for` header. Since the
+    // first IP will be closest to the user (and the most likely to be spoofed),
+    // we want to iterate tail-to-head so we reverse the list.
+    // oxlint-disable-next-line unicorn/no-array-reverse
+    for (const item of xVercelForwardedForItems.reverse()) {
+      const resolved = resolveCandidate(item, services, proxies, headers);
+      if (resolved) {
+        return ipDetails(resolved, "platform", true, "x-vercel-forwarded-for");
+      }
+    }
+
+    // https://vercel.com/docs/edge-network/headers/request-headers#x-forwarded-for
+    // By default, it seems this will be 1 address, but they discuss trusted
+    // proxy forwarding so we try to parse it like normal. See
+    // https://vercel.com/docs/edge-network/headers/request-headers#custom-x-forwarded-for-ip
+    const xForwardedFor = getHeader(headers, "x-forwarded-for");
+    const xForwardedForItems = parseXForwardedFor(xForwardedFor);
+    // As per MDN X-Forwarded-For Headers documentation at
+    // https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Forwarded-For
+    // We may find more than one IP in the `x-forwarded-for` header. Since the
+    // first IP will be closest to the user (and the most likely to be spoofed),
+    // we want to iterate tail-to-head so we reverse the list.
+    // oxlint-disable-next-line unicorn/no-array-reverse
+    for (const item of xForwardedForItems.reverse()) {
+      const resolved = resolveCandidate(item, services, proxies, headers);
+      if (resolved) {
+        return ipDetails(resolved, "platform", true, "x-forwarded-for");
+      }
+    }
+  }
+
+  if (platform === "render") {
+    // True-Client-IP: https://community.render.com/t/what-number-of-proxies-sit-in-front-of-an-express-app-deployed-on-render/35981/2
+    const trueClientIp = resolveCandidate(
+      getHeader(headers, "true-client-ip"),
+      services,
+      proxies,
+      headers,
+    );
+    if (trueClientIp) {
+      return ipDetails(trueClientIp, "platform", true, "true-client-ip");
+    }
+  }
+}
+
 // Heavily based on https://github.com/pbojinov/request-ip
 //
 // Licensed: The MIT License (MIT) Copyright (c) 2022 Petar Bojinov -
@@ -1244,6 +1378,15 @@ export function findIpDetails(request: RequestLike, options?: Options | null): C
   // Whether every hop seen so far is a configured proxy.
   let hopsTrusted = configuredProxyMatches(directPeer, proxies, services);
 
+  // On a hosting platform the peer is the platform's own proxy, so its headers
+  // come first.
+  if (platform && typeof request.headers === "object" && request.headers !== null) {
+    const details = platformIpDetails(request.headers, platform, proxies, services);
+    if (details) {
+      return details;
+    }
+  }
+
   // Prefer anything available via the platform over headers since headers can
   // be set by users. Only if we don't have an IP available in `request` do we
   // search the `headers`.
@@ -1304,154 +1447,9 @@ export function findIpDetails(request: RequestLike, options?: Options | null): C
     return ipDetails("", "none", false);
   }
 
-  // Platform-specific headers should only be accepted when we can determine
-  // that we are running on that platform. For example, the `CF-Connecting-IP`
-  // header should only be accepted when running on Cloudflare; otherwise, it
-  // can be spoofed.
-
-  if (platform === "cloudflare") {
-    // CF-Connecting-IPv6: https://developers.cloudflare.com/fundamentals/reference/http-request-headers/#cf-connecting-ipv6
-    const cfConnectingIpv6 = getHeader(request.headers, "cf-connecting-ipv6");
-    if (isGlobalIpv6(cfConnectingIpv6, proxies)) {
-      return ipDetails(cfConnectingIpv6, "platform", true, "cf-connecting-ipv6");
-    }
-
-    // CF-Connecting-IP: https://developers.cloudflare.com/fundamentals/reference/http-request-headers/#cf-connecting-ip
-    const cfConnectingIp = normalizeIp(getHeader(request.headers, "cf-connecting-ip"));
-    if (isGlobalIp(cfConnectingIp, proxies)) {
-      return ipDetails(cfConnectingIp, "platform", true, "cf-connecting-ip");
-    }
-
-    // If we are using a platform check and don't have a Global IP, we exit
-    // early with an empty IP since the more generic headers shouldn't be
-    // trusted over the platform-specific headers.
-    return ipDetails("", "none", false);
-  }
-
-  // Firebase https://github.com/arcjet/arcjet-js/issues/5383
-  if (platform === "firebase") {
-    const fahClientIp = resolveCandidate(
-      getHeader(request.headers, "x-fah-client-ip"),
-      services,
-      proxies,
-      request.headers,
-    );
-    if (fahClientIp) {
-      return ipDetails(fahClientIp, "platform", true, "x-fah-client-ip");
-    }
-
-    // https://cloud.google.com/functions/docs/reference/headers#x-forwarded-for
-    // (and https://github.com/arcjet/arcjet-js/issues/5383).
-    // The last are probably going to be proxies which have to be filtered with
-    // `proxies`.
-    const xForwardedFor = getHeader(request.headers, "x-forwarded-for");
-    const xForwardedForItems = parseXForwardedFor(xForwardedFor);
-    // oxlint-disable-next-line unicorn/no-array-reverse
-    for (const item of xForwardedForItems.reverse()) {
-      const resolved = resolveCandidate(item, services, proxies, request.headers);
-      if (resolved) {
-        return ipDetails(resolved, "platform", true, "x-forwarded-for");
-      }
-    }
-
-    // If we are using a platform check and don't have a Global IP, we exit
-    // early with an empty IP since the more generic headers shouldn't be
-    // trusted over the platform-specific headers.
-    return ipDetails("", "none", false);
-  }
-
-  // Fly.io: https://fly.io/docs/machines/runtime-environment/#fly_app_name
-  if (platform === "fly-io") {
-    // Fly-Client-IP: https://fly.io/docs/networking/request-headers/#fly-client-ip
-    const flyClientIp = resolveCandidate(
-      getHeader(request.headers, "fly-client-ip"),
-      services,
-      proxies,
-      request.headers,
-    );
-    if (flyClientIp) {
-      return ipDetails(flyClientIp, "platform", true, "fly-client-ip");
-    }
-
-    // If we are using a platform check and don't have a Global IP, we exit
-    // early with an empty IP since the more generic headers shouldn't be
-    // trusted over the platform-specific headers.
-    return ipDetails("", "none", false);
-  }
-
-  if (platform === "vercel") {
-    // https://vercel.com/docs/edge-network/headers/request-headers#x-real-ip
-    // Also used by `@vercel/functions`, see:
-    // https://github.com/vercel/vercel/blob/d7536d52c87712b1b3f83e4b0fd535a1fb7e384c/packages/functions/src/headers.ts#L12
-    const xRealIp = resolveCandidate(
-      getHeader(request.headers, "x-real-ip"),
-      services,
-      proxies,
-      request.headers,
-    );
-    if (xRealIp) {
-      return ipDetails(xRealIp, "platform", true, "x-real-ip");
-    }
-
-    // https://vercel.com/docs/edge-network/headers/request-headers#x-vercel-forwarded-for
-    // By default, it seems this will be 1 address, but they discuss trusted
-    // proxy forwarding so we try to parse it like normal. See
-    // https://vercel.com/docs/edge-network/headers/request-headers#custom-x-forwarded-for-ip
-    const xVercelForwardedFor = getHeader(request.headers, "x-vercel-forwarded-for");
-    const xVercelForwardedForItems = parseXForwardedFor(xVercelForwardedFor);
-    // As per MDN X-Forwarded-For Headers documentation at
-    // https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Forwarded-For
-    // We may find more than one IP in the `x-forwarded-for` header. Since the
-    // first IP will be closest to the user (and the most likely to be spoofed),
-    // we want to iterate tail-to-head so we reverse the list.
-    // oxlint-disable-next-line unicorn/no-array-reverse
-    for (const item of xVercelForwardedForItems.reverse()) {
-      const resolved = resolveCandidate(item, services, proxies, request.headers);
-      if (resolved) {
-        return ipDetails(resolved, "platform", true, "x-vercel-forwarded-for");
-      }
-    }
-
-    // https://vercel.com/docs/edge-network/headers/request-headers#x-forwarded-for
-    // By default, it seems this will be 1 address, but they discuss trusted
-    // proxy forwarding so we try to parse it like normal. See
-    // https://vercel.com/docs/edge-network/headers/request-headers#custom-x-forwarded-for-ip
-    const xForwardedFor = getHeader(request.headers, "x-forwarded-for");
-    const xForwardedForItems = parseXForwardedFor(xForwardedFor);
-    // As per MDN X-Forwarded-For Headers documentation at
-    // https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Forwarded-For
-    // We may find more than one IP in the `x-forwarded-for` header. Since the
-    // first IP will be closest to the user (and the most likely to be spoofed),
-    // we want to iterate tail-to-head so we reverse the list.
-    // oxlint-disable-next-line unicorn/no-array-reverse
-    for (const item of xForwardedForItems.reverse()) {
-      const resolved = resolveCandidate(item, services, proxies, request.headers);
-      if (resolved) {
-        return ipDetails(resolved, "platform", true, "x-forwarded-for");
-      }
-    }
-
-    // If we are using a platform check and don't have a Global IP, we exit
-    // early with an empty IP since the more generic headers shouldn't be
-    // trusted over the platform-specific headers.
-    return ipDetails("", "none", false);
-  }
-
-  if (platform === "render") {
-    // True-Client-IP: https://community.render.com/t/what-number-of-proxies-sit-in-front-of-an-express-app-deployed-on-render/35981/2
-    const trueClientIp = resolveCandidate(
-      getHeader(request.headers, "true-client-ip"),
-      services,
-      proxies,
-      request.headers,
-    );
-    if (trueClientIp) {
-      return ipDetails(trueClientIp, "platform", true, "true-client-ip");
-    }
-
-    // If we are using a platform check and don't have a Global IP, we exit
-    // early with an empty IP since the more generic headers shouldn't be
-    // trusted over the platform-specific headers.
+  // The platform's own headers had no public address. The more generic headers
+  // shouldn't be trusted in their place.
+  if (platform) {
     return ipDetails("", "none", false);
   }
 

@@ -142,7 +142,8 @@ request information differently.
 
 Finds the client IP address from a request-like object. If you pass a
 `platform` in the options, we only trust headers that are known to be set
-by that platform.
+by that platform. Those headers come first, then the connecting address. Set
+`platform` only when every request goes through that platform.
 
 ###### Parameters
 

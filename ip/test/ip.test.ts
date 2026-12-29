@@ -859,6 +859,49 @@ test("`findIp`", async (t) => {
     });
   });
 
+  for (const [platform, header] of [
+    ["cloudflare", "cf-connecting-ip"],
+    ["cloudflare", "cf-connecting-ipv6"],
+    ["firebase", "x-fah-client-ip"],
+    ["firebase", "x-forwarded-for"],
+    ["fly-io", "fly-client-ip"],
+    ["render", "true-client-ip"],
+    ["vercel", "x-real-ip"],
+    ["vercel", "x-vercel-forwarded-for"],
+    ["vercel", "x-forwarded-for"],
+  ] as const) {
+    const client = header === "cf-connecting-ipv6" ? "abcd::" : "1.1.1.1";
+    for (const peer of ["8.8.8.8", "::ffff:8.8.8.8", "10.0.0.1", "::ffff:10.0.0.1"]) {
+      await t.test(`platform: \`${platform}\`: \`${header}\` wins over peer ${peer}`, () => {
+        for (const request of [
+          { ip: peer },
+          { socket: { remoteAddress: peer } },
+          { info: { remoteAddress: peer } },
+          { requestContext: { identity: { sourceIp: peer } } },
+        ]) {
+          assert.deepEqual(
+            findIpDetails({ ...request, headers: { [header]: client } }, { platform }),
+            { ip: client, provenance: "platform", verified: true, header },
+          );
+        }
+      });
+    }
+  }
+
+  for (const platform of ["cloudflare", "firebase", "fly-io", "render", "vercel"] as const) {
+    await t.test(`platform: \`${platform}\`: falls back to the peer, not other headers`, () => {
+      const headers = { "x-client-ip": "1.1.1.1" };
+      assert.deepEqual(
+        findIpDetails({ headers, socket: { remoteAddress: "::ffff:8.8.8.8" } }, { platform }),
+        { ip: "8.8.8.8", provenance: "direct", verified: true },
+      );
+      assert.deepEqual(
+        findIpDetails({ headers, socket: { remoteAddress: "10.0.0.1" } }, { platform }),
+        { ip: "", provenance: "none", verified: false },
+      );
+    });
+  }
+
   await t.test("platform: `cloudflare`", async (t) => {
     await t.test("should support a `CF-Connecting-IP` header", async (t) => {
       for (const [message, input, expected, proxies] of cases) {
