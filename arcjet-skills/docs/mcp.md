@@ -84,7 +84,7 @@ Use `tools/list` to discover what the current session can call. Tool access depe
 
 | Area | Tools |
 | --- | --- |
-| Teams, projects, sites | `list-teams`, `list-projects`, `get-project`, `create-project`, `list-sites`, `create-site`, `get-site-key`, `get-site-quota` |
+| Teams, projects, sites | `list-teams`, `list-projects`, `get-project`, `create-project`, `get-project-key`, `get-project-quota`, `list-sites`, `create-site`, `get-site-key`, `get-site-quota` |
 | Credentials | `list-project-credentials`, `list-site-credentials`, `rotate-project-credential` (requires a permitted first-party session) |
 | Requests | `list-requests` (`ALLOW`/`DENY`/`ERROR`), `get-request-details`, `explain-decision` |
 | Guard decisions | `list-guards` (filter by `correlationId` for one session), `get-guard` (per-rule results, matched policy, detector results) |
@@ -95,7 +95,9 @@ Use `tools/list` to discover what the current session can call. Tool access depe
 | Discovery | `get-discovery-summary`, `list-discovery-device-statuses`, `list-discovery-app-usage`, `list-discovery-provider-usage` |
 | Feedback | `submit-error-report`, `submit-feedback` |
 
-Use MCP for Guard policy authoring, session analysis, and error reports. Use the CLI to retrieve an existing collector key with `arcjet projects get-key` or to poll live decisions with `watch`.
+Use MCP for Guard policy authoring, session analysis, and error reports. Use the CLI to poll live decisions with `watch`.
+
+Use `get-site-key` for the key that `protect()`, `guard()`, and coding agent hooks need. Use `get-project-key` only for telemetry that belongs to no single site, such as OpenTelemetry export. `get-site-quota` and `get-project-quota` report the usage of each key separately.
 
 ## Common workflows
 
