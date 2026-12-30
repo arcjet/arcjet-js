@@ -97,7 +97,7 @@ Use `tools/list` to discover what the current session can call. Tool access depe
 
 Use MCP for Guard policy authoring, session analysis, and error reports. Use the CLI to poll live decisions with `watch`.
 
-Use `get-site-key` for the key that `protect()`, `guard()`, and coding agent hooks need. Use `get-project-key` only for telemetry that belongs to no single site, such as OpenTelemetry export. `get-site-quota` and `get-project-quota` report the usage of each key separately.
+Use `get-site-key` for the key that `protect()`, `guard()`, and coding-agent hooks need. Use `get-project-key` only for telemetry that belongs to no single site, such as OpenTelemetry export. `get-site-quota` and `get-project-quota` report the usage of each key separately.
 
 ## Common workflows
 
