@@ -38,8 +38,8 @@ Do not:
   `teams list --fields id,name` prints `{}`.
 - Pass `--confirm` on the first run of `sites create`, `projects create`, or
   `rules create/update/delete/promote`. Preview, show `changes`, then confirm.
-- Use a project key (`aj_prj_key_`) as `ARCJET_KEY`. The SDK needs the actor
-  (site) key `ajkey_`. Project keys are for coding-agent hooks and OTel.
+- Use a project key (`aj_prj_key_`) as `ARCJET_KEY`. The SDK and coding-agent
+  hooks need the actor (site) key `ajkey_`. Project keys are for OTel.
 - Look for `guards explain` or `--guard-id`. Use
   `guards details --site-id <id> --decision-id gdec_…`.
 

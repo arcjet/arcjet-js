@@ -12,6 +12,7 @@ sources:
   # Reviewed 2026-11-19: docs/choose-protections.md adds CATEGORY:AI_AGENT + isAiAgent.
   # Reviewed 2026-11-23: docs/choose-protections.md adds moderateContent detectedCategories.
   # Reviewed 2026-12-11: docs/choose-protections.md published detectedCategories + fail-closed gate.
+  # Reviewed 2026-12-30: docs/choose-protections.md says hooks take an actor key; this skill names no key for hooks.
   - docs/choose-protections.md
 ---
 
