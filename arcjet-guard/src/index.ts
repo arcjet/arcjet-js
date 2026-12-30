@@ -192,8 +192,9 @@ export { registerArcjet, unregisterArcjet, guard, capture, flush } from "./regis
  */
 export interface LaunchOptions {
   /**
-   * Arcjet key (starts with `"ajkey_"`). A project key (`"aj_prj_key_"`) is
-   * supported only for `capture()`.
+   * Arcjet key. Use an actor key (starts with `"ajkey_"`) for `guard()`. A
+   * project key (`"aj_prj_key_"`) works, but has no Guard policies and its
+   * activity isn't tied to an actor. Either key suits `capture()`.
    */
   key: string;
 

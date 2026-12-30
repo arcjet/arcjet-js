@@ -4169,7 +4169,8 @@ export interface ArcjetOptions<
 > {
   /**
    * API key to identify the site in Arcjet (required).
-   * This is an actor key (starts with `ajkey_`), not a project key.
+   * Use an actor key (starts with `ajkey_`). A project key (`aj_prj_key_`)
+   * works, but has no remote rules and its activity isn't tied to an actor.
    */
   key: string;
   /**
@@ -4264,11 +4265,11 @@ export default function arcjet<
   }
   const log = options.log;
 
-  // Project keys are for coding-agent hooks and telemetry. They have no quota,
-  // remote rules or actor, and the API may stop accepting them for `protect()`.
+  // Project keys work, but remote rules and an actor's activity need an actor
+  // key.
   if (typeof key === "string" && key.trim().toLowerCase().startsWith("aj_prj_key_")) {
     log.warn(
-      "Arcjet `key` is a project key (aj_prj_key_), which `protect()` does not support. Use an actor key (ajkey_) instead.",
+      "Arcjet `key` is a project key (aj_prj_key_), so remote rules don't apply and requests aren't tied to an actor. Use an actor key (ajkey_) for `protect()`. See https://docs.arcjet.com/keys",
     );
   }
 

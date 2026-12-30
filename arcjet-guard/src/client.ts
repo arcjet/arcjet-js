@@ -147,8 +147,8 @@ export function createGuardClient(options: GuardClientOptions): {
     },
   };
 
-  // Project keys are supported for `capture()` but not `guard()`, so the
-  // warning waits for the first `guard()` call.
+  // Project keys suit `capture()`, but `guard()` should use an actor key, so
+  // the warning waits for the first `guard()` call.
   // JavaScript callers can pass an unset environment variable, which must not
   // throw here.
   let warnProjectKey =
@@ -198,7 +198,7 @@ export function createGuardClient(options: GuardClientOptions): {
       if (warnProjectKey) {
         warnProjectKey = false;
         limitLog.warn(
-          "Arcjet `key` is a project key (aj_prj_key_), which `guard()` does not support. Use an actor key (ajkey_) instead.",
+          "Arcjet `key` is a project key (aj_prj_key_), so Guard policies don't apply and decisions aren't tied to an actor. Use an actor key (ajkey_) for `guard()`. See https://docs.arcjet.com/keys",
         );
       }
 
