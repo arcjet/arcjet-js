@@ -66,10 +66,10 @@ The Console calls a site an **actor**; the CLI and API call it a **site**.
 
 | Key | Prefix | Get it with | Use for |
 | --- | --- | --- | --- |
-| Actor key | `ajkey_` | `sites get-key --site-id` | SDK `ARCJET_KEY` (`protect()`, `guard()`) |
-| Project key | `aj_prj_key_` | `projects get-key --project-id` | Coding-agent hooks, OpenTelemetry export, capture-only clients |
+| Actor key | `ajkey_` | `sites get-key --site-id` | SDK `ARCJET_KEY` (`protect()`, `guard()`), coding-agent hooks |
+| Project key | `aj_prj_key_` | `projects get-key --project-id` | OpenTelemetry export, capture-only clients |
 
-Use the actor key for the SDK. For a temporary project or actor created with `--kind temporary`, keep the key from the creation response. Temporary resources are omitted from the normal list and their keys cannot be fetched later with `get-key`.
+Use the actor key for the SDK and for coding-agent hooks, which refuse a project key. For a temporary project or actor created with `--kind temporary`, keep the key from the creation response. Temporary resources are omitted from the normal list and their keys cannot be fetched later with `get-key`.
 
 ## Common workflows
 

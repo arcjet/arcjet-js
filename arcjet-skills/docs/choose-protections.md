@@ -112,7 +112,8 @@ Claude Code, Copilot, Codex, Cursor, and Muse Code are not `protect()` or
 `@arcjet/guard`. Publish a coding-agent policy from a Console starter,
 attached to **Execute on** (Tool call, Prompt, or Model switch), then install
 the hooks from the vendor's page under https://docs.arcjet.com/coding-agents.
-Hooks take the project key (`aj_prj_key_`). Don't add a `matcher`, `label`,
+Hooks take an actor (site) key (`ajkey_`), and refuse a project key
+(`aj_prj_key_`). Don't add a `matcher`, `label`,
 or `?surface=`. Claude Code and Copilot HTTP hooks generally fail open on timeouts, network errors, or non-2xx responses. Claude Code blocks a model switch if its `PreModelSwitch` hook times out. See the [hook behavior reference](https://docs.arcjet.com/coding-agents/hooks/).
 
 ## Shadow AI discovery
