@@ -9,6 +9,7 @@ metadata:
   library: "@arcjet/skills"
   library_version: "1.17.0" # x-release-please-version
 sources:
+  # Reviewed 2026-12-30: docs/mcp.md adds get-project-key + get-project-quota.
   - docs/mcp.md
 ---
 
@@ -41,7 +42,8 @@ claude mcp add arcjet --transport http https://api.arcjet.com/mcp
 **Codex CLI:** `codex mcp add arcjet --url https://api.arcjet.com/mcp`
 
 Bootstrap: `list-teams` → `list-projects` → `list-sites` → `get-site-key` → write the actor key
-(`ajkey_`) as `ARCJET_KEY`. Agent identity (not human browser OAuth): follow
+(`ajkey_`) as `ARCJET_KEY`. `get-project-key` returns the
+project key, for telemetry that belongs to no single site. Agent identity (not human browser OAuth): follow
 https://arcjet.com/auth.md.
 
 Investigate: `analyze-traffic`, `list-requests`, `investigate-ip`,
