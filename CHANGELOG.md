@@ -1,5 +1,45 @@
 # Changelog
 
+## [1.18.0](https://github.com/arcjet/arcjet-js/compare/v1.17.0...v1.18.0) (2026-12-31)
+
+
+### 🚀 New Features
+
+* remove @arcjet/deno, @arcjet/redact and @arcjet/redact-wasm ([#6394](https://github.com/arcjet/arcjet-js/issues/6394)) ([b85f3a7](https://github.com/arcjet/arcjet-js/commit/b85f3a768e71974ecb351cf8b7950ab59cb72b48))
+* warn when a project key is used ([#6405](https://github.com/arcjet/arcjet-js/issues/6405)) ([89466db](https://github.com/arcjet/arcjet-js/commit/89466db96ced0eeff02a3fd68f515a34eda593b8))
+
+
+### 🪲 Bug Fixes
+
+* improve client IP detection consistency ([#6402](https://github.com/arcjet/arcjet-js/issues/6402)) ([b459c25](https://github.com/arcjet/arcjet-js/commit/b459c255d82074f47aa1fa6fcb65a5215632a92e))
+* say what a project key does without in its warning ([#6408](https://github.com/arcjet/arcjet-js/issues/6408)) ([bf1d1dd](https://github.com/arcjet/arcjet-js/commit/bf1d1dd6731d35663c4e7900642cdbb11560788d))
+* send Personal Agent Protocol sessions to Arcjet Cloud ([#6403](https://github.com/arcjet/arcjet-js/issues/6403)) ([d719198](https://github.com/arcjet/arcjet-js/commit/d7191988be57392eadc8ed8683cbb476fd53dc44))
+
+
+### 📝 Documentation
+
+* **skills:** add the project key and quota MCP tools ([#6410](https://github.com/arcjet/arcjet-js/issues/6410)) ([fa4713d](https://github.com/arcjet/arcjet-js/commit/fa4713dc83bbe3f28afadfbd99e0bf57f97a2d71))
+* **skills:** correct outage advice and fix wrong APIs ([#6404](https://github.com/arcjet/arcjet-js/issues/6404)) ([2b3ab20](https://github.com/arcjet/arcjet-js/commit/2b3ab20456a0114f1b81a3b2c8685fbec149a6b4))
+* **skills:** say that coding agent hooks need an actor key ([#6409](https://github.com/arcjet/arcjet-js/issues/6409)) ([32507c0](https://github.com/arcjet/arcjet-js/commit/32507c08c7120764e575e6efd14c27a8d0909ca4))
+* **skills:** sync the npm skill bundles ([#6395](https://github.com/arcjet/arcjet-js/issues/6395)) ([49f184a](https://github.com/arcjet/arcjet-js/commit/49f184ad41474a44af580977e6e9a89409493931))
+* **skills:** teach Guard fail-closed and published 1.17 APIs ([#6397](https://github.com/arcjet/arcjet-js/issues/6397)) ([8b21595](https://github.com/arcjet/arcjet-js/commit/8b21595a8f20860119b39183f5547c7c4d1daa02))
+
+
+### 📚 Tests
+
+* **cache:** stop the TTL assertions straddling a second boundary ([#6392](https://github.com/arcjet/arcjet-js/issues/6392)) ([f67b82a](https://github.com/arcjet/arcjet-js/commit/f67b82a73112c3a83380d8573e96d0201ed7b28a))
+* **transport:** fix GOAWAY test hang on macOS ([#6406](https://github.com/arcjet/arcjet-js/issues/6406)) ([cd5a8fb](https://github.com/arcjet/arcjet-js/commit/cd5a8fbd7456f95a524f0463e117961192b415a9))
+
+
+### 🔨 Build System
+
+* **deps-dev:** bump @grpc/grpc-js from 1.14.5 to 1.14.7 ([#6407](https://github.com/arcjet/arcjet-js/issues/6407)) ([7a34296](https://github.com/arcjet/arcjet-js/commit/7a342963bf6be2c79547f1a96e41631beaa6d079))
+* **deps-dev:** bump hono from 4.13.18 to 4.13.28 ([#6400](https://github.com/arcjet/arcjet-js/issues/6400)) ([d5f528d](https://github.com/arcjet/arcjet-js/commit/d5f528d619ba4e80e7e8c7b763e6663e259526bd))
+* **deps-dev:** override undici to 8.12.4 under eve-v0 ([#6396](https://github.com/arcjet/arcjet-js/issues/6396)) ([8392a78](https://github.com/arcjet/arcjet-js/commit/8392a782fb1a40c69d4a66d02a5e7fa578dcd736))
+* **deps:** bump protobufjs from 7.6.5 to 7.6.6 ([#6398](https://github.com/arcjet/arcjet-js/issues/6398)) ([15d7e01](https://github.com/arcjet/arcjet-js/commit/15d7e0186b3b6e6afa8b91a61998f9953ce17de5))
+* **deps:** bump semver from 7.8.5 to 7.8.6 ([#6399](https://github.com/arcjet/arcjet-js/issues/6399)) ([ff62bc3](https://github.com/arcjet/arcjet-js/commit/ff62bc399df655be4ccf8d1931b61eb0a503122f))
+* **deps:** bump terser from 5.49.0 to 5.51.4 ([#6391](https://github.com/arcjet/arcjet-js/issues/6391)) ([6fc25a3](https://github.com/arcjet/arcjet-js/commit/6fc25a305f622d1b4571070184cdf0ce15c971d1))
+
 ## [1.17.0](https://github.com/arcjet/arcjet-js/compare/v1.16.0...v1.17.0) (2026-12-01)
 
 

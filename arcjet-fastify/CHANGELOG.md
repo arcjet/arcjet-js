@@ -1,5 +1,27 @@
 # Changelog
 
+## [1.18.0](https://github.com/arcjet/arcjet-js/compare/v1.17.0...@arcjet/fastify-v1.18.0) (2026-12-31)
+
+
+### 📝 Documentation
+
+* **skills:** correct outage advice and fix wrong APIs ([#6404](https://github.com/arcjet/arcjet-js/issues/6404)) ([2b3ab20](https://github.com/arcjet/arcjet-js/commit/2b3ab20456a0114f1b81a3b2c8685fbec149a6b4))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @arcjet/env bumped from 1.17.0 to 1.18.0
+    * @arcjet/headers bumped from 1.17.0 to 1.18.0
+    * @arcjet/ip bumped from 1.17.0 to 1.18.0
+    * @arcjet/logger bumped from 1.17.0 to 1.18.0
+    * @arcjet/protocol bumped from 1.17.0 to 1.18.0
+    * @arcjet/transport bumped from 1.17.0 to 1.18.0
+    * arcjet bumped from 1.17.0 to 1.18.0
+  * devDependencies
+    * @arcjet/cache bumped from 1.17.0 to 1.18.0
+
 ## [1.17.0](https://github.com/arcjet/arcjet-js/compare/v1.16.0...@arcjet/fastify-v1.17.0) (2026-12-01)
 
 

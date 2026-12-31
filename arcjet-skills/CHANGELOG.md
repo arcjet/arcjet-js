@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.18.0](https://github.com/arcjet/arcjet-js/compare/v1.17.0...@arcjet/skills-v1.18.0) (2026-12-31)
+
+
+### 🚀 New Features
+
+* remove @arcjet/deno, @arcjet/redact and @arcjet/redact-wasm ([#6394](https://github.com/arcjet/arcjet-js/issues/6394)) ([b85f3a7](https://github.com/arcjet/arcjet-js/commit/b85f3a768e71974ecb351cf8b7950ab59cb72b48))
+
+
+### 📝 Documentation
+
+* **skills:** add the project key and quota MCP tools ([#6410](https://github.com/arcjet/arcjet-js/issues/6410)) ([fa4713d](https://github.com/arcjet/arcjet-js/commit/fa4713dc83bbe3f28afadfbd99e0bf57f97a2d71))
+* **skills:** correct outage advice and fix wrong APIs ([#6404](https://github.com/arcjet/arcjet-js/issues/6404)) ([2b3ab20](https://github.com/arcjet/arcjet-js/commit/2b3ab20456a0114f1b81a3b2c8685fbec149a6b4))
+* **skills:** say that coding agent hooks need an actor key ([#6409](https://github.com/arcjet/arcjet-js/issues/6409)) ([32507c0](https://github.com/arcjet/arcjet-js/commit/32507c08c7120764e575e6efd14c27a8d0909ca4))
+* **skills:** sync the npm skill bundles ([#6395](https://github.com/arcjet/arcjet-js/issues/6395)) ([49f184a](https://github.com/arcjet/arcjet-js/commit/49f184ad41474a44af580977e6e9a89409493931))
+* **skills:** teach Guard fail-closed and published 1.17 APIs ([#6397](https://github.com/arcjet/arcjet-js/issues/6397)) ([8b21595](https://github.com/arcjet/arcjet-js/commit/8b21595a8f20860119b39183f5547c7c4d1daa02))
+
 ## [1.17.0](https://github.com/arcjet/arcjet-js/compare/v1.16.0...@arcjet/skills-v1.17.0) (2026-12-01)
 
 
