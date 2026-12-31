@@ -452,9 +452,9 @@ const decision = await aj.protect(request, {
 ```
 
 > [!WARNING]
-> `ipSrc` is a dangerous override. Arcjet trusts and forwards the value without
-> validating it. You must verify that it is a valid client IP from a trusted
-> source. Passing a client-controlled header directly can let an attacker evade
+> `ipSrc` is a dangerous override. Arcjet rejects a malformed address, but
+> doesn't check where the value came from. You must verify that it is a client IP
+> from a trusted source. Passing a client-controlled header directly can let an attacker evade
 > IP-based security controls and rate limits.
 
 A non-empty `ipSrc` takes precedence over framework, platform, header, socket,

@@ -99,7 +99,8 @@ versioned package when you want skills that match the SDK in `node_modules`.
 > In production, make the application reachable only through a proxy that
 > overwrites or safely appends forwarding headers, and list every trusted hop
 > in `proxies`. Use a proxy-service helper such as `cloudflare()` where
-> available. Invalid proxy entries and non-empty malformed `ipSrc` values are
+> available. If a proxy or CDN connects from a public address that you didn't
+> list, Arcjet uses the proxy's address, so its users share rate limits. Invalid proxy entries and non-empty malformed `ipSrc` values are
 > rejected (`ipSrc: ""` remains equivalent to omitting the option);
 > trusting `0.0.0.0/0` or `::/0` emits a configuration warning. Inspect the
 > selection with `client.clientIpDetails(request)` in `@arcjet/node`, or
