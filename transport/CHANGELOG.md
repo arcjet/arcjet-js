@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.18.0](https://github.com/arcjet/arcjet-js/compare/v1.17.0...@arcjet/transport-v1.18.0) (2026-12-31)
+
+
+### 📚 Tests
+
+* **transport:** fix GOAWAY test hang on macOS ([#6406](https://github.com/arcjet/arcjet-js/issues/6406)) ([cd5a8fb](https://github.com/arcjet/arcjet-js/commit/cd5a8fbd7456f95a524f0463e117961192b415a9))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @arcjet/env bumped from 1.17.0 to 1.18.0
+    * @arcjet/logger bumped from 1.17.0 to 1.18.0
+
 ## [1.17.0](https://github.com/arcjet/arcjet-js/compare/v1.16.0...@arcjet/transport-v1.17.0) (2026-12-01)
 
 

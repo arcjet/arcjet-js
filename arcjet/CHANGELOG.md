@@ -1,5 +1,36 @@
 # Changelog
 
+## [1.18.0](https://github.com/arcjet/arcjet-js/compare/v1.17.0...arcjet-v1.18.0) (2026-12-31)
+
+
+### 🚀 New Features
+
+* remove @arcjet/deno, @arcjet/redact and @arcjet/redact-wasm ([#6394](https://github.com/arcjet/arcjet-js/issues/6394)) ([b85f3a7](https://github.com/arcjet/arcjet-js/commit/b85f3a768e71974ecb351cf8b7950ab59cb72b48))
+* warn when a project key is used ([#6405](https://github.com/arcjet/arcjet-js/issues/6405)) ([89466db](https://github.com/arcjet/arcjet-js/commit/89466db96ced0eeff02a3fd68f515a34eda593b8))
+
+
+### 🪲 Bug Fixes
+
+* improve client IP detection consistency ([#6402](https://github.com/arcjet/arcjet-js/issues/6402)) ([b459c25](https://github.com/arcjet/arcjet-js/commit/b459c255d82074f47aa1fa6fcb65a5215632a92e))
+* say what a project key does without in its warning ([#6408](https://github.com/arcjet/arcjet-js/issues/6408)) ([bf1d1dd](https://github.com/arcjet/arcjet-js/commit/bf1d1dd6731d35663c4e7900642cdbb11560788d))
+* send Personal Agent Protocol sessions to Arcjet Cloud ([#6403](https://github.com/arcjet/arcjet-js/issues/6403)) ([d719198](https://github.com/arcjet/arcjet-js/commit/d7191988be57392eadc8ed8683cbb476fd53dc44))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @arcjet/analyze bumped from 1.17.0 to 1.18.0
+    * @arcjet/cache bumped from 1.17.0 to 1.18.0
+    * @arcjet/duration bumped from 1.17.0 to 1.18.0
+    * @arcjet/headers bumped from 1.17.0 to 1.18.0
+    * @arcjet/protocol bumped from 1.17.0 to 1.18.0
+    * @arcjet/runtime bumped from 1.17.0 to 1.18.0
+    * @arcjet/skills bumped from 1.17.0 to 1.18.0
+    * @arcjet/stable-hash bumped from 1.17.0 to 1.18.0
+  * devDependencies
+    * @arcjet/transport bumped from 1.17.0 to 1.18.0
+
 ## [1.17.0](https://github.com/arcjet/arcjet-js/compare/v1.16.0...arcjet-v1.17.0) (2026-12-01)
 
 

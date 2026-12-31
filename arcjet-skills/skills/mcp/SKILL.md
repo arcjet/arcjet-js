@@ -7,7 +7,7 @@ metadata:
   author: arcjet
   type: core
   library: "@arcjet/skills"
-  library_version: "1.17.0" # x-release-please-version
+  library_version: "1.18.0" # x-release-please-version
 sources:
   # Reviewed 2026-12-30: docs/mcp.md adds get-project-key + get-project-quota.
   - docs/mcp.md
