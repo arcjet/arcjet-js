@@ -64,6 +64,7 @@ export type ArcjetWellKnownBot =
   | "APPLE_CRAWLER"
   | "APPLE_FEEDFETCHER"
   | "ARA_CRAWLER"
+  | "ARACHNI"
   | "ARANEA_CRAWLER"
   | "ARATURKA_CRAWLER"
   | "ARCHIVE_IT"
@@ -163,6 +164,7 @@ export type ArcjetWellKnownBot =
   | "CODEWISE_CRAWLER"
   | "COGNITIVESEO_CRAWLER"
   | "COHERE_CRAWLER"
+  | "COMMIX"
   | "COMMONCRAWL_CRAWLER"
   | "COMPANYBOOK_CRAWLER"
   | "CONARE_BOT"
@@ -214,6 +216,7 @@ export type ArcjetWellKnownBot =
   | "DIGG_CRAWLER"
   | "DIGINCORE_CRAWLER"
   | "DIGITALDRAGON_CRAWLER"
+  | "DIRBUSTER"
   | "DISCORD_CRAWLER"
   | "DISCOURSE_ONEBOX"
   | "DISCOVERYENGINE_CRAWLER"
@@ -283,6 +286,8 @@ export type ArcjetWellKnownBot =
   | "FEEDSPOT_FEEDFETCHER"
   | "FEEDWIND"
   | "FEMTOSEARCH_CRAWLER"
+  | "FEROXBUSTER"
+  | "FFUF"
   | "FINDFILES_CRAWLER"
   | "FINDTHATFILE_CRAWLER"
   | "FIRECRAWL_AGENT"
@@ -322,6 +327,7 @@ export type ArcjetWellKnownBot =
   | "GO_COLLY"
   | "GO_HTTP"
   | "GO_RESTY"
+  | "GOBUSTER"
   | "GOGUIDES_CRAWLER"
   | "GOO_CRAWLER"
   | "GOOGLE_ADS_CONVERSIONS"
@@ -523,6 +529,7 @@ export type ArcjetWellKnownBot =
   | "MANUS_BOT"
   | "MAPPYDATA_CRAWLER"
   | "MARGINALIA_CRAWLER"
+  | "MASSCAN"
   | "MASTODON_CRAWLER"
   | "MAUIBOT"
   | "MCONTEXTUAL_BOT"
@@ -595,6 +602,7 @@ export type ArcjetWellKnownBot =
   | "NICECRAWLER_ARCHIVE"
   | "NICT_CRAWLER"
   | "NIKI_BOT"
+  | "NIKTO"
   | "NINEBOT"
   | "NING_CRAWLER"
   | "NINJABOT"
@@ -603,6 +611,7 @@ export type ArcjetWellKnownBot =
   | "NMAP"
   | "NOAH_BOT"
   | "NTENT_CRAWLER"
+  | "NUCLEI"
   | "NUTCH"
   | "NUZZEL_CRAWLER"
   | "OBOT_CRAWLER"
@@ -623,6 +632,7 @@ export type ArcjetWellKnownBot =
   | "OPENHOSE_CRAWLER"
   | "OPENINDEX_CRAWLER"
   | "OPENTHEBOX_BOT"
+  | "OPENVAS"
   | "ORANGE_CRAWLER"
   | "ORANGE_FTGROUP_CRAWLER"
   | "OSANO_BOT"
@@ -672,6 +682,7 @@ export type ArcjetWellKnownBot =
   | "PRIVACYAWARE_CRAWLER"
   | "PRODUCTSUP_CRAWLER"
   | "PROFOUND_CRAWLER"
+  | "PROJECTDISCOVERY_HTTPX"
   | "PRORATA_CRAWLER"
   | "PROXIMIC_CRAWLER"
   | "PRTG_MONITOR"
@@ -766,6 +777,7 @@ export type ArcjetWellKnownBot =
   | "SITECHECKER_CRAWLER"
   | "SITEEXPLORER_CRAWLER"
   | "SITEIMPROVE_CRAWLER"
+  | "SKIPFISH"
   | "SKYPE_PREVIEW"
   | "SLACK_CRAWLER"
   | "SLACK_IMAGE_PROXY"
@@ -779,6 +791,7 @@ export type ArcjetWellKnownBot =
   | "SOGOU_CRAWLER"
   | "SPECTATE_MONITOR"
   | "SPLITSIGNAL_BOT"
+  | "SQLMAP"
   | "STARTME_CRAWLER"
   | "STATUSCAKE_MONITOR"
   | "STATUSNEST_CRAWLER"
@@ -862,6 +875,7 @@ export type ArcjetWellKnownBot =
   | "VKROBOT_CRAWLER"
   | "VKSHARE_CRAWLER"
   | "VUHUV_CRAWLER"
+  | "W3AF"
   | "W3C_VALIDATOR_CSS"
   | "W3C_VALIDATOR_FEED"
   | "W3C_VALIDATOR_HTML"
@@ -887,8 +901,11 @@ export type ArcjetWellKnownBot =
   | "WELLKNOWN_CRAWLER"
   | "WEPCH_CRAWLER"
   | "WESEE_CRAWLER"
+  | "WFUZZ"
   | "WGET"
   | "WHATSAPP_CRAWLER"
+  | "WHATWAF"
+  | "WHATWEB"
   | "WOCODI_CRAWLER"
   | "WOORANK_CRAWLER"
   | "WOORANK_CRAWLER_REVIEW"
@@ -897,6 +914,7 @@ export type ArcjetWellKnownBot =
   | "WORDUP_CRAWLER"
   | "WORIO_CRAWLER"
   | "WOTBOX_CRAWLER"
+  | "WPSCAN"
   | "XAI_GROK_AGENT"
   | "XENU_CRAWLER"
   | "XOVIBOT_CRAWLER"
@@ -957,6 +975,7 @@ export type ArcjetBotCategory =
   | "CATEGORY:PREVIEW"
   | "CATEGORY:PROGRAMMATIC"
   | "CATEGORY:SEARCH_ENGINE"
+  | "CATEGORY:SECURITY_SCANNER"
   | "CATEGORY:SLACK"
   | "CATEGORY:SOCIAL"
   | "CATEGORY:TOOL"
@@ -1695,6 +1714,31 @@ export const categories: Record<ArcjetBotCategory, readonly ArcjetWellKnownBot[]
     "ZANISTA_BOT",
     "ZEAL_BOT",
   ]),
+  "CATEGORY:SECURITY_SCANNER": Object.freeze<ArcjetWellKnownBot[]>([
+    "ACUNETIX",
+    "ARACHNI",
+    "COMMIX",
+    "DETECTIFY",
+    "DIRBUSTER",
+    "FEROXBUSTER",
+    "FFUF",
+    "GOBUSTER",
+    "L9EXPLORE",
+    "MASSCAN",
+    "NIKTO",
+    "NMAP",
+    "NUCLEI",
+    "OPENVAS",
+    "PROJECTDISCOVERY_HTTPX",
+    "SKIPFISH",
+    "SQLMAP",
+    "W3AF",
+    "WFUZZ",
+    "WHATWAF",
+    "WHATWEB",
+    "WPSCAN",
+    "ZGRAB",
+  ]),
   "CATEGORY:SLACK": Object.freeze<ArcjetWellKnownBot[]>(["SLACK_CRAWLER", "SLACK_IMAGE_PROXY"]),
   "CATEGORY:SOCIAL": Object.freeze<ArcjetWellKnownBot[]>([
     "BLUESKY_PREVIEW",
@@ -2143,7 +2187,7 @@ export const categories: Record<ArcjetBotCategory, readonly ArcjetWellKnownBot[]
 });
 
 /** The well-known-bots commit this file was generated from */
-export const catalogSha = "21313670b267dbbafb37659ecb6362e518e161da";
+export const catalogSha = "ecee39153c326ff075601eedb7691d19ed5199bc";
 
 /** Bots that sign requests with Web Bot Auth or Poppy, verified by Arcjet Cloud */
 export const signedBots: readonly ArcjetWellKnownBot[] = Object.freeze([
