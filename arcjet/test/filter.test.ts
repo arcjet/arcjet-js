@@ -303,8 +303,28 @@ test("expressions", async function (t) {
         assert.equal(result.conclusion, "ALLOW");
       });
 
+      await t.test("match whatever the port and case", async function () {
+        const [rule] = filter({ allow: ['http.host == "LOCALHOST:8000"'] });
+        const result = await rule.protect(createContext(), createRequest());
+        assert.equal(result.conclusion, "ALLOW");
+      });
+
+      await t.test("deny whatever the port", async function () {
+        const [rule] = filter({ deny: ['http.host == "localhost:8000"'] });
+        const result = await rule.protect(createContext(), createRequest());
+        assert.equal(result.conclusion, "DENY");
+      });
+
+      await t.test("never see the port in a pattern", async function () {
+        const [rule] = filter({
+          deny: ['http.host contains ":3000"', 'http.host matches ":3000$"'],
+        });
+        const result = await rule.protect(createContext(), createRequest());
+        assert.equal(result.conclusion, "ALLOW");
+      });
+
       await t.test("mismatch", async function () {
-        const [rule] = filter({ allow: ['http.host == "localhost:8000"'] });
+        const [rule] = filter({ allow: ['http.host == "example.com"'] });
         const result = await rule.protect(createContext(), createRequest());
         assert.equal(result.conclusion, "DENY");
       });
@@ -340,6 +360,12 @@ test("expressions", async function (t) {
     });
 
     await t.test("`http.request.headers`", async function (t) {
+      await t.test("match whatever the case of the name", async function () {
+        const [rule] = filter({ allow: ['http.request.headers["User-Agent"] contains "Chrome"'] });
+        const result = await rule.protect(createContext(), createRequest());
+        assert.equal(result.conclusion, "ALLOW");
+      });
+
       await t.test("match", async function () {
         const [rule] = filter({
           allow: ['http.request.headers["user-agent"] ~ "Chrome"'],
@@ -745,7 +771,7 @@ test("expressions", async function (t) {
     await t.test("`upper`", async function (t) {
       await t.test("match", async function () {
         const [rule] = filter({
-          allow: ['upper(http.host) == "LOCALHOST:3000"'],
+          allow: ['upper(http.host) == "LOCALHOST"'],
         });
         const result = await rule.protect(createContext(), createRequest());
         assert.equal(result.conclusion, "ALLOW");

@@ -53,6 +53,7 @@ export type ArcjetWellKnownBot =
   | "ANOMURA_CRAWLER"
   | "ANTHROPIC_AI"
   | "ANTHROPIC_CLAUDE_AGENT"
+  | "ANTHROPIC_CLAUDE_CHROME"
   | "ANTHROPIC_CLAUDE_CODE"
   | "ANTHROPIC_CRAWLER"
   | "ANTHROPIC_CRAWLER_SEARCH"
@@ -63,6 +64,7 @@ export type ArcjetWellKnownBot =
   | "APPLE_CRAWLER"
   | "APPLE_FEEDFETCHER"
   | "ARA_CRAWLER"
+  | "ARACHNI"
   | "ARANEA_CRAWLER"
   | "ARATURKA_CRAWLER"
   | "ARCHIVE_IT"
@@ -117,6 +119,7 @@ export type ArcjetWellKnownBot =
   | "BRANDWATCH_CRAWLER"
   | "BRIGHTBOT"
   | "BRIGHTEDGE_CRAWLER"
+  | "BROWSER_USE"
   | "BROWSERBASE"
   | "BUBLUP_CRAWLER"
   | "BUFFER_LINK_PREVIEW"
@@ -161,8 +164,10 @@ export type ArcjetWellKnownBot =
   | "CODEWISE_CRAWLER"
   | "COGNITIVESEO_CRAWLER"
   | "COHERE_CRAWLER"
+  | "COMMIX"
   | "COMMONCRAWL_CRAWLER"
   | "COMPANYBOOK_CRAWLER"
+  | "CONARE_BOT"
   | "CONDUCTOR_CRAWLER"
   | "CONSUL_HEALTH_CHECK"
   | "CONTENT_CRAWLER_SPIDER"
@@ -172,6 +177,7 @@ export type ArcjetWellKnownBot =
   | "CONVERA_CRAWLER"
   | "COOKIEBOT_CRAWLER"
   | "COOKIEHUB_SCAN"
+  | "COOKIEROCKS_CRAWLER"
   | "COTOYOGI_CRAWLER"
   | "COVEO_BOT"
   | "CRAWL4AI"
@@ -210,6 +216,7 @@ export type ArcjetWellKnownBot =
   | "DIGG_CRAWLER"
   | "DIGINCORE_CRAWLER"
   | "DIGITALDRAGON_CRAWLER"
+  | "DIRBUSTER"
   | "DISCORD_CRAWLER"
   | "DISCOURSE_ONEBOX"
   | "DISCOVERYENGINE_CRAWLER"
@@ -279,6 +286,8 @@ export type ArcjetWellKnownBot =
   | "FEEDSPOT_FEEDFETCHER"
   | "FEEDWIND"
   | "FEMTOSEARCH_CRAWLER"
+  | "FEROXBUSTER"
+  | "FFUF"
   | "FINDFILES_CRAWLER"
   | "FINDTHATFILE_CRAWLER"
   | "FIRECRAWL_AGENT"
@@ -304,6 +313,7 @@ export type ArcjetWellKnownBot =
   | "GEEDO_CRAWLER_PRODUCTS"
   | "GEEDO_CRAWLER_SHOP"
   | "GENIEO_CRAWLER"
+  | "GEORDY_CRAWLER"
   | "GHOST_INSPECTOR"
   | "GIGABLAST_CRAWLER"
   | "GIGABLAST_CRAWLER_OSS"
@@ -317,6 +327,7 @@ export type ArcjetWellKnownBot =
   | "GO_COLLY"
   | "GO_HTTP"
   | "GO_RESTY"
+  | "GOBUSTER"
   | "GOGUIDES_CRAWLER"
   | "GOO_CRAWLER"
   | "GOOGLE_ADS_CONVERSIONS"
@@ -411,6 +422,7 @@ export type ArcjetWellKnownBot =
   | "INETDEX_CRAWLER"
   | "INFEGY_CRAWLER"
   | "INFOO_CRAWLER"
+  | "INLINE_CHECK_MONITOR"
   | "INNGUMA_FETCHER"
   | "INOREADER_AGGREGATOR"
   | "INSTAPAPER"
@@ -452,6 +464,7 @@ export type ArcjetWellKnownBot =
   | "JOBSWITHGPT_BOT"
   | "JOOBLE_CRAWLER"
   | "JUSPROG_CRAWLER"
+  | "JUSTCOPY_AGENT"
   | "JYXO_CRAWLER"
   | "K7COMPUTING_CRAWLER"
   | "KAGI_CRAWLER"
@@ -495,6 +508,7 @@ export type ArcjetWellKnownBot =
   | "LINKIS_CRAWLER"
   | "LINKSINDEXER_BOT"
   | "LINKUP_BOT"
+  | "LINKUP_USER"
   | "LIPPERHEY_CRAWLER"
   | "LISTGEM_BOT"
   | "LIVELAP_CRAWLER"
@@ -515,6 +529,7 @@ export type ArcjetWellKnownBot =
   | "MANUS_BOT"
   | "MAPPYDATA_CRAWLER"
   | "MARGINALIA_CRAWLER"
+  | "MASSCAN"
   | "MASTODON_CRAWLER"
   | "MAUIBOT"
   | "MCONTEXTUAL_BOT"
@@ -531,9 +546,12 @@ export type ArcjetWellKnownBot =
   | "METADATALABS_CRAWLER"
   | "METAJOB_CRAWLER"
   | "METAURI_CRAWLER"
+  | "METRICSMINE"
   | "METRICSTOOLS_CRAWLER"
   | "MICROSOFT_PREVIEW"
   | "MICROSOFT_RESEARCH_CRAWLER"
+  | "MIDDLENETWORK_CHECK"
+  | "MIDDLENETWORK_USER"
   | "MIGNIFY_CRAWLER"
   | "MIGNIFY_IMRBOT"
   | "MINIFLUX_FEEDFETCHER"
@@ -584,6 +602,7 @@ export type ArcjetWellKnownBot =
   | "NICECRAWLER_ARCHIVE"
   | "NICT_CRAWLER"
   | "NIKI_BOT"
+  | "NIKTO"
   | "NINEBOT"
   | "NING_CRAWLER"
   | "NINJABOT"
@@ -592,6 +611,7 @@ export type ArcjetWellKnownBot =
   | "NMAP"
   | "NOAH_BOT"
   | "NTENT_CRAWLER"
+  | "NUCLEI"
   | "NUTCH"
   | "NUZZEL_CRAWLER"
   | "OBOT_CRAWLER"
@@ -601,6 +621,7 @@ export type ArcjetWellKnownBot =
   | "OKRU_CRAWLER"
   | "OMGILI_CRAWLER"
   | "ONCRAWL"
+  | "OPENAI_AGENT"
   | "OPENAI_CRAWLER"
   | "OPENAI_CRAWLER_ADS"
   | "OPENAI_CRAWLER_SEARCH"
@@ -611,11 +632,13 @@ export type ArcjetWellKnownBot =
   | "OPENHOSE_CRAWLER"
   | "OPENINDEX_CRAWLER"
   | "OPENTHEBOX_BOT"
+  | "OPENVAS"
   | "ORANGE_CRAWLER"
   | "ORANGE_FTGROUP_CRAWLER"
   | "OSANO_BOT"
   | "OUTBRAIN_LINK_CHECKER"
   | "OUTCLICKS_CRAWLER"
+  | "PACKAGE_TRACKER_BOT"
   | "PAGE_TO_RSS"
   | "PAGEPEEKER_CRAWLER"
   | "PAGETHING_CRAWLER"
@@ -623,10 +646,12 @@ export type ArcjetWellKnownBot =
   | "PANSCIENT_CRAWLER"
   | "PAPERLI_CRAWLER"
   | "PAQLE_BOT"
+  | "PARSEBOT"
   | "PEER39_CRAWLER"
   | "PERL_LIBWWW"
   | "PERL_PCORE"
   | "PERL_WWW_MECHANIZE"
+  | "PERPLEXITY_COMET"
   | "PERPLEXITY_CRAWLER"
   | "PERPLEXITY_USER"
   | "PETALSEARCH_CRAWLER"
@@ -657,6 +682,7 @@ export type ArcjetWellKnownBot =
   | "PRIVACYAWARE_CRAWLER"
   | "PRODUCTSUP_CRAWLER"
   | "PROFOUND_CRAWLER"
+  | "PROJECTDISCOVERY_HTTPX"
   | "PRORATA_CRAWLER"
   | "PROXIMIC_CRAWLER"
   | "PRTG_MONITOR"
@@ -704,6 +730,8 @@ export type ArcjetWellKnownBot =
   | "SAFEDNS_CRAWLER"
   | "SBINTUITIONS_BOT"
   | "SCAN_INTERFAX_CRAWLER"
+  | "SCANMYSEO_CRAWLER"
+  | "SCANMYSEO_PREVIEW"
   | "SCHMORP_CRAWLER"
   | "SCOPE3_CRAWLER"
   | "SCOUR_RSS_BOT"
@@ -749,6 +777,7 @@ export type ArcjetWellKnownBot =
   | "SITECHECKER_CRAWLER"
   | "SITEEXPLORER_CRAWLER"
   | "SITEIMPROVE_CRAWLER"
+  | "SKIPFISH"
   | "SKYPE_PREVIEW"
   | "SLACK_CRAWLER"
   | "SLACK_IMAGE_PROXY"
@@ -762,6 +791,7 @@ export type ArcjetWellKnownBot =
   | "SOGOU_CRAWLER"
   | "SPECTATE_MONITOR"
   | "SPLITSIGNAL_BOT"
+  | "SQLMAP"
   | "STARTME_CRAWLER"
   | "STATUSCAKE_MONITOR"
   | "STATUSNEST_CRAWLER"
@@ -845,6 +875,7 @@ export type ArcjetWellKnownBot =
   | "VKROBOT_CRAWLER"
   | "VKSHARE_CRAWLER"
   | "VUHUV_CRAWLER"
+  | "W3AF"
   | "W3C_VALIDATOR_CSS"
   | "W3C_VALIDATOR_FEED"
   | "W3C_VALIDATOR_HTML"
@@ -870,8 +901,11 @@ export type ArcjetWellKnownBot =
   | "WELLKNOWN_CRAWLER"
   | "WEPCH_CRAWLER"
   | "WESEE_CRAWLER"
+  | "WFUZZ"
   | "WGET"
   | "WHATSAPP_CRAWLER"
+  | "WHATWAF"
+  | "WHATWEB"
   | "WOCODI_CRAWLER"
   | "WOORANK_CRAWLER"
   | "WOORANK_CRAWLER_REVIEW"
@@ -880,6 +914,7 @@ export type ArcjetWellKnownBot =
   | "WORDUP_CRAWLER"
   | "WORIO_CRAWLER"
   | "WOTBOX_CRAWLER"
+  | "WPSCAN"
   | "XAI_GROK_AGENT"
   | "XENU_CRAWLER"
   | "XOVIBOT_CRAWLER"
@@ -917,6 +952,7 @@ export type ArcjetWellKnownBot =
   | "CL0Q"
   | "ISS_CRAWLER"
   | "JETMON"
+  | "OPENAI_CODEX_BROWSER"
   | "PINTREST_CRAWLER"
   | "SYNTHETIC_MONITORING_AGENT"
   | "ARCJET_SIGNALS";
@@ -939,6 +975,7 @@ export type ArcjetBotCategory =
   | "CATEGORY:PREVIEW"
   | "CATEGORY:PROGRAMMATIC"
   | "CATEGORY:SEARCH_ENGINE"
+  | "CATEGORY:SECURITY_SCANNER"
   | "CATEGORY:SLACK"
   | "CATEGORY:SOCIAL"
   | "CATEGORY:TOOL"
@@ -1019,6 +1056,7 @@ export const categories: Record<ArcjetBotCategory, readonly ArcjetWellKnownBot[]
     "ANOMURA_CRAWLER",
     "ANTHROPIC_AI",
     "ANTHROPIC_CLAUDE_AGENT",
+    "ANTHROPIC_CLAUDE_CHROME",
     "ANTHROPIC_CLAUDE_CODE",
     "ANTHROPIC_CRAWLER",
     "ANTHROPIC_CRAWLER_SEARCH",
@@ -1029,6 +1067,7 @@ export const categories: Record<ArcjetBotCategory, readonly ArcjetWellKnownBot[]
     "AZURE_AI_SEARCHBOT",
     "BOTIFY_CRAWLER",
     "BRIGHTBOT",
+    "BROWSER_USE",
     "BROWSERBASE",
     "BYTEDANCE_CRAWLER",
     "CHANNEL3_BOT",
@@ -1037,6 +1076,7 @@ export const categories: Record<ArcjetBotCategory, readonly ArcjetWellKnownBot[]
     "CLUEWEB_CRAWLER",
     "COHERE_CRAWLER",
     "COMMONCRAWL_CRAWLER",
+    "CONARE_BOT",
     "CONTEXT7_CRAWLER",
     "CRAWL4AI",
     "CRAWLSPACE",
@@ -1067,6 +1107,7 @@ export const categories: Record<ArcjetBotCategory, readonly ArcjetWellKnownBot[]
     "INFEGY_CRAWLER",
     "INTEGRALADS_CRAWLER",
     "ISONAI_USER",
+    "JUSTCOPY_AGENT",
     "KAGI_FETCHER",
     "KEENABLE_BOT",
     "KEENABLE_USER",
@@ -1078,6 +1119,7 @@ export const categories: Record<ArcjetBotCategory, readonly ArcjetWellKnownBot[]
     "LINER_BOT",
     "LINER_USER",
     "LINKUP_BOT",
+    "LINKUP_USER",
     "MANUS_BOT",
     "MEDIATOOLKIT_CRAWLER",
     "META_CRAWLER",
@@ -1092,11 +1134,13 @@ export const categories: Record<ArcjetBotCategory, readonly ArcjetWellKnownBot[]
     "NICT_CRAWLER",
     "NTENT_CRAWLER",
     "OMGILI_CRAWLER",
+    "OPENAI_AGENT",
     "OPENAI_CRAWLER",
     "OPENAI_CRAWLER_SEARCH",
     "OPENAI_CRAWLER_USER",
     "OPENCODE",
     "OPENCODE_SMARTFETCH",
+    "PERPLEXITY_COMET",
     "PERPLEXITY_CRAWLER",
     "PERPLEXITY_USER",
     "PETALSEARCH_CRAWLER",
@@ -1135,9 +1179,11 @@ export const categories: Record<ArcjetBotCategory, readonly ArcjetWellKnownBot[]
     "AMAZON_QUICK",
     "AMAZON_USER",
     "ANTHROPIC_CLAUDE_AGENT",
+    "ANTHROPIC_CLAUDE_CHROME",
     "ANTHROPIC_CLAUDE_CODE",
     "ANTHROPIC_CRAWLER_USER",
     "AUGMENT_CODE",
+    "BROWSER_USE",
     "BROWSERBASE",
     "CHATGPT_AGENT",
     "CURSOR",
@@ -1151,19 +1197,23 @@ export const categories: Record<ArcjetBotCategory, readonly ArcjetWellKnownBot[]
     "GOOGLE_GEMINI_NOTEBOOK",
     "GOOGLE_GEMINI_URL_CONTEXT",
     "ISONAI_USER",
+    "JUSTCOPY_AGENT",
     "KAGI_FETCHER",
     "KEENABLE_USER",
     "KIMI_USER",
     "LINER_USER",
+    "LINKUP_USER",
     "MANUS_BOT",
     "META_CRAWLER_USER",
     "META_MUSE",
     "MINIMAX_AGENT",
     "MISTRAL_AI_USER",
     "MOZILLA_TABSTACK",
+    "OPENAI_AGENT",
     "OPENAI_CRAWLER_USER",
     "OPENCODE",
     "OPENCODE_SMARTFETCH",
+    "PERPLEXITY_COMET",
     "PERPLEXITY_USER",
     "QODER",
     "QWEN_CODE",
@@ -1354,6 +1404,7 @@ export const categories: Record<ArcjetBotCategory, readonly ArcjetWellKnownBot[]
     "CLOUDFLARE_SSL_DETECTOR",
     "CLOUDFLARE_TRAFFIC_MANAGER",
     "CONSUL_HEALTH_CHECK",
+    "COOKIEROCKS_CRAWLER",
     "DATADOG_MONITOR_SYNTHETICS",
     "DEADLINKCHECKER",
     "DISQUS_CRAWLER",
@@ -1378,9 +1429,12 @@ export const categories: Record<ArcjetBotCategory, readonly ArcjetWellKnownBot[]
     "HONEYBADGER_BOT",
     "HUBSPOT_CRAWLER",
     "HYDROZEN_MONITOR",
+    "INLINE_CHECK_MONITOR",
     "JETPACK_MONITOR",
     "KUMA_MONITOR",
     "LYCHEE",
+    "MIDDLENETWORK_CHECK",
+    "MIDDLENETWORK_USER",
     "MONITORBACKLINKS_CRAWLER",
     "MONTASTIC_MONITOR",
     "NEWRELIC_MONITOR",
@@ -1438,6 +1492,7 @@ export const categories: Record<ArcjetBotCategory, readonly ArcjetWellKnownBot[]
     "EXODUS_MOVEMENT_CRAWLER",
     "FEDICA_BOT",
     "FEDREPORTER_BOT",
+    "GEORDY_CRAWLER",
     "GOOGLE_APPS_SCRIPT",
     "GOOGLE_LIGHTHOUSE",
     "GOOGLE_STRUCTURED_DATA_TESTING_TOOL",
@@ -1450,6 +1505,7 @@ export const categories: Record<ArcjetBotCategory, readonly ArcjetWellKnownBot[]
     "MADB_BOT",
     "MAGNET_ME_CRAWLER",
     "MEDIA_MONITORING_BOT",
+    "METRICSMINE",
     "MONSIDO_CRAWLER",
     "MOTOMINER_BOT",
     "MOZ_SITE_AUDIT",
@@ -1461,6 +1517,8 @@ export const categories: Record<ArcjetBotCategory, readonly ArcjetWellKnownBot[]
     "RAKUTEN_USA_IMAGE_BOT",
     "REPO_LOOKOUT_BOT",
     "RETROLISTE_CRAWLER",
+    "SCANMYSEO_CRAWLER",
+    "SCANMYSEO_PREVIEW",
     "SCREAMINGFROG_CRAWLER",
     "SE_RANKING_CRAWLER",
     "SEMRUSH_SITE_AUDIT",
@@ -1589,6 +1647,7 @@ export const categories: Record<ArcjetBotCategory, readonly ArcjetWellKnownBot[]
     "BING_CRAWLER",
     "BING_OFFICE_STORE",
     "CL0Q_CRAWLER",
+    "CONARE_BOT",
     "CONTEXT7_CRAWLER",
     "COVEO_BOT",
     "DUCKASSIST_BOT",
@@ -1654,6 +1713,31 @@ export const categories: Record<ArcjetBotCategory, readonly ArcjetWellKnownBot[]
     "YOU_CRAWLER",
     "ZANISTA_BOT",
     "ZEAL_BOT",
+  ]),
+  "CATEGORY:SECURITY_SCANNER": Object.freeze<ArcjetWellKnownBot[]>([
+    "ACUNETIX",
+    "ARACHNI",
+    "COMMIX",
+    "DETECTIFY",
+    "DIRBUSTER",
+    "FEROXBUSTER",
+    "FFUF",
+    "GOBUSTER",
+    "L9EXPLORE",
+    "MASSCAN",
+    "NIKTO",
+    "NMAP",
+    "NUCLEI",
+    "OPENVAS",
+    "PROJECTDISCOVERY_HTTPX",
+    "SKIPFISH",
+    "SQLMAP",
+    "W3AF",
+    "WFUZZ",
+    "WHATWAF",
+    "WHATWEB",
+    "WPSCAN",
+    "ZGRAB",
   ]),
   "CATEGORY:SLACK": Object.freeze<ArcjetWellKnownBot[]>(["SLACK_CRAWLER", "SLACK_IMAGE_PROXY"]),
   "CATEGORY:SOCIAL": Object.freeze<ArcjetWellKnownBot[]>([
@@ -1730,6 +1814,8 @@ export const categories: Record<ArcjetBotCategory, readonly ArcjetWellKnownBot[]
     "NMAP",
     "NUTCH",
     "ONCRAWL",
+    "PACKAGE_TRACKER_BOT",
+    "PARSEBOT",
     "POSTMAN",
     "POWERSHELL",
     "PRERENDER_BOT",
@@ -2101,7 +2187,7 @@ export const categories: Record<ArcjetBotCategory, readonly ArcjetWellKnownBot[]
 });
 
 /** The well-known-bots commit this file was generated from */
-export const catalogSha = "81ca154406886f10c3b8bde2093f8ac6956676fd";
+export const catalogSha = "ecee39153c326ff075601eedb7691d19ed5199bc";
 
 /** Bots that sign requests with Web Bot Auth or Poppy, verified by Arcjet Cloud */
 export const signedBots: readonly ArcjetWellKnownBot[] = Object.freeze([
@@ -2112,6 +2198,7 @@ export const signedBots: readonly ArcjetWellKnownBot[] = Object.freeze([
   "CHATGPT_AGENT",
   "CLOUDFLARE_BROWSER_RUN",
   "CONTEXT7_CRAWLER",
+  "COOKIEROCKS_CRAWLER",
   "DUCKASSIST_BOT",
   "DUCKDUCKGO_CRAWLER",
   "ECHELONGRAPH_RADAR",
@@ -2121,8 +2208,10 @@ export const signedBots: readonly ArcjetWellKnownBot[] = Object.freeze([
   "GEEDO_CRAWLER_SHOP",
   "GOOGLE_AGENT",
   "IBOU_SEARCH",
+  "INLINE_CHECK_MONITOR",
   "ISONAI_USER",
   "ISONSEARCH_CRAWLER",
+  "JUSTCOPY_AGENT",
   "KERNEL_AGENT",
   "KERNEL_SEARCH",
   "LANE_AGENT",
@@ -2131,9 +2220,15 @@ export const signedBots: readonly ArcjetWellKnownBot[] = Object.freeze([
   "MANUS_BOT",
   "META_MUSE",
   "META_WEBINDEXER",
+  "METRICSMINE",
+  "MIDDLENETWORK_CHECK",
+  "MIDDLENETWORK_USER",
   "NAVER_CRAWLER",
   "OSANO_BOT",
+  "PACKAGE_TRACKER_BOT",
+  "PARSEBOT",
   "RIVER_CRAWLER",
+  "SCANMYSEO_CRAWLER",
   "SHAP_USER",
   "SHAPBOT",
   "SHOPIFY_CLOUDSURF",
